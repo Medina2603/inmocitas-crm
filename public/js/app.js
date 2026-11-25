@@ -9,7 +9,7 @@
     appointments: [],
     settings: {},
     view: 'dashboard',
-    calMode: 'mes',      // dia | semana | mes
+    calMode: 'mes', // dia | semana | mes
     calCursor: new Date(),
     search: '',
     filter: 'todas',
@@ -17,21 +17,18 @@
   };
 
   const META = {
-    dashboard:   { title: 'Dashboard',     sub: '' },
-    calendar:    { title: 'Calendario',    sub: 'Vista de tus reuniones' },
-    appointments:{ title: 'Citas',         sub: 'Todas tus reuniones' },
-    clients:     { title: 'Clientes',      sub: 'Personas en tu agenda' },
-    reminders:   { title: 'Recordatorios', sub: 'Acciones que requieren tu atención' },
-    settings:    { title: 'Configuración', sub: 'Correo y respaldos' },
+    dashboard: { title: 'Dashboard', sub: '' },
+    calendar: { title: 'Calendario', sub: 'Vista de tus reuniones' },
+    appointments: { title: 'Citas', sub: 'Todas tus reuniones' },
+    clients: { title: 'Clientes', sub: 'Personas en tu agenda' },
+    reminders: { title: 'Recordatorios', sub: 'Acciones que requieren tu atención' },
+    settings: { title: 'Configuración', sub: 'Correo y respaldos' },
   };
 
   /* ============================ CARGA DE DATOS =========================== */
   async function loadAll() {
     try {
-      [state.appointments, state.settings] = await Promise.all([
-        API.list(),
-        API.getSettings(),
-      ]);
+      [state.appointments, state.settings] = await Promise.all([API.list(), API.getSettings()]);
     } catch (e) {
       toast('error', e.message);
       state.appointments = state.appointments || [];
@@ -52,7 +49,9 @@
   const isActive = (a) => a.status === 'pendiente' || a.status === 'confirmada';
   const today = () => UI.todayStr();
 
-  function todays() { return state.appointments.filter((a) => a.date === today()); }
+  function todays() {
+    return state.appointments.filter((a) => a.date === today());
+  }
   function upcoming() {
     return state.appointments
       .filter((a) => isActive(a) && a.date >= today())
@@ -61,7 +60,9 @@
   function pendingClients() {
     return state.appointments.filter((a) => isActive(a) && !a.contacted);
   }
-  function completed() { return state.appointments.filter((a) => a.status === 'completada'); }
+  function completed() {
+    return state.appointments.filter((a) => a.status === 'completada');
+  }
 
   function reminderItems() {
     const now = new Date();
@@ -88,7 +89,9 @@
 
   function render() {
     const v = $('#view');
-    v.classList.remove('fade-in'); void v.offsetWidth; v.classList.add('fade-in');
+    v.classList.remove('fade-in');
+    void v.offsetWidth;
+    v.classList.add('fade-in');
     ({
       dashboard: renderDashboard,
       calendar: renderCalendar,
@@ -96,21 +99,46 @@
       clients: renderClients,
       reminders: renderReminders,
       settings: renderSettings,
-    }[state.view])();
+    })[state.view]();
   }
 
   /* ============================== DASHBOARD ============================= */
   function renderDashboard() {
     const now = new Date();
-    const greet = now.getHours() < 12 ? 'Buenos días' : now.getHours() < 19 ? 'Buenas tardes' : 'Buenas noches';
+    const greet =
+      now.getHours() < 12 ? 'Buenos días' : now.getHours() < 19 ? 'Buenas tardes' : 'Buenas noches';
     const name = (state.settings.advisor_name || 'Asesor').split(' ')[0];
     $('#pageSub').textContent = UI.fmtDate(today());
 
     const stats = [
-      { k: 'Citas de hoy', v: todays().length, color: 'var(--info)', bg: 'var(--info-bg)', ico: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>' },
-      { k: 'Próximas reuniones', v: upcoming().length, color: 'var(--navy)', bg: 'var(--accent-soft)', ico: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>' },
-      { k: 'Clientes pendientes', v: pendingClients().length, color: 'var(--warn)', bg: 'var(--warn-bg)', ico: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>' },
-      { k: 'Reuniones completadas', v: completed().length, color: 'var(--success)', bg: 'var(--success-bg)', ico: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/>' },
+      {
+        k: 'Citas de hoy',
+        v: todays().length,
+        color: 'var(--info)',
+        bg: 'var(--info-bg)',
+        ico: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+      },
+      {
+        k: 'Próximas reuniones',
+        v: upcoming().length,
+        color: 'var(--navy)',
+        bg: 'var(--accent-soft)',
+        ico: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+      },
+      {
+        k: 'Clientes pendientes',
+        v: pendingClients().length,
+        color: 'var(--warn)',
+        bg: 'var(--warn-bg)',
+        ico: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+      },
+      {
+        k: 'Reuniones completadas',
+        v: completed().length,
+        color: 'var(--success)',
+        bg: 'var(--success-bg)',
+        ico: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/>',
+      },
     ];
 
     const next = upcoming().slice(0, 6);
@@ -128,14 +156,18 @@
       </div>
 
       <div class="grid-stats" style="margin-bottom:22px">
-        ${stats.map((s) => `
+        ${stats
+          .map(
+            (s) => `
           <div class="stat">
             <div class="stat-ico" style="background:${s.bg};color:${s.color}">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${s.ico}</svg>
             </div>
             <div class="stat-val">${s.v}</div>
             <div class="stat-lbl">${s.k}</div>
-          </div>`).join('')}
+          </div>`
+          )
+          .join('')}
       </div>
 
       <div class="grid-2">
@@ -151,7 +183,12 @@
 
         <div class="card card-pad">
           <div class="section-title" style="margin-bottom:14px">Por contactar</div>
-          ${pendingClients().length ? pendingClients().slice(0, 5).map((a) => `
+          ${
+            pendingClients().length
+              ? pendingClients()
+                  .slice(0, 5)
+                  .map(
+                    (a) => `
             <div style="display:flex;align-items:center;gap:11px;padding:9px 0;border-bottom:1px solid var(--border)">
               <div class="avatar" style="width:32px;height:32px;font-size:12px;background:var(--warn)">${UI.initials(a.client_name)}</div>
               <div style="min-width:0;flex:1">
@@ -161,13 +198,22 @@
               <button class="mini-btn ok" title="Marcar contactado" onclick="App.markContacted(${a.id},true)">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
               </button>
-            </div>`).join('') : `<p class="muted" style="font-size:13.5px">Todos tus clientes próximos ya fueron contactados. ✅</p>`}
+            </div>`
+                  )
+                  .join('')
+              : `<p class="muted" style="font-size:13.5px">Todos tus clientes próximos ya fueron contactados. ✅</p>`
+          }
         </div>
       </div>`;
   }
 
   function agendaRow(a, i) {
-    const colors = { pendiente: 'var(--warn)', confirmada: 'var(--info)', completada: 'var(--success)', cancelada: 'var(--muted-fg)' };
+    const colors = {
+      pendiente: 'var(--warn)',
+      confirmada: 'var(--info)',
+      completada: 'var(--success)',
+      cancelada: 'var(--muted-fg)',
+    };
     return `
       <div class="agenda-row list-item-in" style="animation-delay:${i * 40}ms;cursor:pointer" onclick="App.detail(${a.id})">
         <div class="agenda-time">${UI.fmtTime(a.time)}</div>
@@ -210,49 +256,77 @@
   function setCalLabel() {
     const c = state.calCursor;
     let label = '';
-    if (state.calMode === 'mes') label = `${UI.MON[c.getMonth()][0].toUpperCase() + UI.MON[c.getMonth()].slice(1)} ${c.getFullYear()}`;
+    if (state.calMode === 'mes')
+      label = `${UI.MON[c.getMonth()][0].toUpperCase() + UI.MON[c.getMonth()].slice(1)} ${c.getFullYear()}`;
     else if (state.calMode === 'dia') label = UI.fmtDate(dateKey(c));
-    else { const days = weekDays(); label = `${days[0].getDate()} – ${days[6].getDate()} ${UI.MON[days[6].getMonth()].slice(0, 3)}`; }
-    const el = $('#calLabel'); if (el) el.textContent = label;
+    else {
+      const days = weekDays();
+      label = `${days[0].getDate()} – ${days[6].getDate()} ${UI.MON[days[6].getMonth()].slice(0, 3)}`;
+    }
+    const el = $('#calLabel');
+    if (el) el.textContent = label;
   }
 
-  const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const dateKey = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
   function weekDays() {
     const c = new Date(state.calCursor);
     const day = c.getDay();
-    const monday = new Date(c); monday.setDate(c.getDate() - ((day + 6) % 7));
-    return Array.from({ length: 7 }, (_, i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return d; });
+    const monday = new Date(c);
+    monday.setDate(c.getDate() - ((day + 6) % 7));
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      return d;
+    });
   }
 
   function monthView() {
     const c = state.calCursor;
     const first = new Date(c.getFullYear(), c.getMonth(), 1);
     const startOffset = (first.getDay() + 6) % 7; // lunes = 0
-    const start = new Date(first); start.setDate(1 - startOffset);
-    const cells = Array.from({ length: 42 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
+    const start = new Date(first);
+    start.setDate(1 - startOffset);
+    const cells = Array.from({ length: 42 }, (_, i) => {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      return d;
+    });
     const dows = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
     return `<div class="cal-grid">
       ${dows.map((d) => `<div class="cal-dow">${d}</div>`).join('')}
-      ${cells.map((d) => {
-        const key = dateKey(d);
-        const inMonth = d.getMonth() === c.getMonth();
-        const isToday = key === today();
-        const evs = state.appointments.filter((a) => a.date === key).sort((x, y) => x.time.localeCompare(y.time));
-        return `<div class="cal-cell ${inMonth ? '' : 'muted'} ${isToday ? 'today' : ''}">
+      ${cells
+        .map((d) => {
+          const key = dateKey(d);
+          const inMonth = d.getMonth() === c.getMonth();
+          const isToday = key === today();
+          const evs = state.appointments
+            .filter((a) => a.date === key)
+            .sort((x, y) => x.time.localeCompare(y.time));
+          return `<div class="cal-cell ${inMonth ? '' : 'muted'} ${isToday ? 'today' : ''}">
           <div class="cal-num">${d.getDate()}</div>
-          ${evs.slice(0, 3).map((a) => `<div class="cal-event ev-${a.status}" onclick="App.detail(${a.id})">${UI.fmtTime(a.time).replace(' a.m.', '').replace(' p.m.', '')} ${UI.escape(a.client_name.split(' ')[0])}</div>`).join('')}
+          ${evs
+            .slice(0, 3)
+            .map(
+              (a) =>
+                `<div class="cal-event ev-${a.status}" onclick="App.detail(${a.id})">${UI.fmtTime(a.time).replace(' a.m.', '').replace(' p.m.', '')} ${UI.escape(a.client_name.split(' ')[0])}</div>`
+            )
+            .join('')}
           ${evs.length > 3 ? `<div class="cell-sub" style="font-size:11px">+${evs.length - 3} más</div>` : ''}
         </div>`;
-      }).join('')}
+        })
+        .join('')}
     </div>`;
   }
 
   function listView(days) {
     const blocks = days.map((d) => {
       const key = dateKey(d);
-      const evs = state.appointments.filter((a) => a.date === key).sort((x, y) => x.time.localeCompare(y.time));
+      const evs = state.appointments
+        .filter((a) => a.date === key)
+        .sort((x, y) => x.time.localeCompare(y.time));
       return `
         <div class="card" style="margin-bottom:14px">
           <div class="card-pad" style="border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between">
@@ -284,7 +358,10 @@
       <div id="apptTableWrap"></div>`;
 
     const input = $('#searchInput');
-    input.addEventListener('input', (e) => { state.search = e.target.value; renderTable(); });
+    input.addEventListener('input', (e) => {
+      state.search = e.target.value;
+      renderTable();
+    });
     renderTable();
   }
 
@@ -293,20 +370,27 @@
     return state.appointments.filter((a) => {
       if (state.filter !== 'todas' && a.status !== state.filter) return false;
       if (!q) return true;
-      return [a.client_name, a.email, a.address, a.phone].some((f) => (f || '').toLowerCase().includes(q));
+      return [a.client_name, a.email, a.address, a.phone].some((f) =>
+        (f || '').toLowerCase().includes(q)
+      );
     });
   }
 
   function renderTable() {
     const rows = filteredAppointments();
     const wrap = $('#apptTableWrap');
-    if (!rows.length) { wrap.innerHTML = `<div class="card">${emptyState('Sin resultados', 'Ajusta la búsqueda o crea una nueva cita.')}</div>`; return; }
+    if (!rows.length) {
+      wrap.innerHTML = `<div class="card">${emptyState('Sin resultados', 'Ajusta la búsqueda o crea una nueva cita.')}</div>`;
+      return;
+    }
     wrap.innerHTML = `
       <div class="table-wrap">
         <table class="data">
           <thead><tr><th>Cliente</th><th>Contacto</th><th>Propiedad</th><th>Fecha · Hora</th><th>Estado</th><th></th></tr></thead>
           <tbody>
-            ${rows.map((a, i) => `
+            ${rows
+              .map(
+                (a, i) => `
               <tr class="list-item-in" style="animation-delay:${i * 25}ms">
                 <td>
                   <div style="display:flex;align-items:center;gap:10px">
@@ -328,7 +412,9 @@
                     <button class="mini-btn del" title="Eliminar" onclick="App.remove(${a.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
                   </div>
                 </td>
-              </tr>`).join('')}
+              </tr>`
+              )
+              .join('')}
           </tbody>
         </table>
       </div>`;
@@ -340,7 +426,15 @@
     const map = new Map();
     for (const a of state.appointments) {
       const key = (a.email || a.client_name).toLowerCase();
-      if (!map.has(key)) map.set(key, { name: a.client_name, phone: a.phone, email: a.email, count: 0, last: a.date, contacted: a.contacted });
+      if (!map.has(key))
+        map.set(key, {
+          name: a.client_name,
+          phone: a.phone,
+          email: a.email,
+          count: 0,
+          last: a.date,
+          contacted: a.contacted,
+        });
       const c = map.get(key);
       c.count++;
       if (a.date > c.last) c.last = a.date;
@@ -351,7 +445,9 @@
     $('#view').innerHTML = `
       <div class="toolbar"><div class="section-title">${clients.length} clientes en tu cartera</div></div>
       <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px">
-        ${clients.map((c, i) => `
+        ${clients
+          .map(
+            (c, i) => `
           <div class="card card-pad list-item-in" style="animation-delay:${i * 30}ms">
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
               <div class="avatar" style="width:42px;height:42px;font-size:15px">${UI.initials(c.name)}</div>
@@ -370,7 +466,9 @@
             </div>
             <div class="divider"></div>
             <div class="cell-sub">Última cita: ${UI.fmtDateShort(c.last)}</div>
-          </div>`).join('')}
+          </div>`
+          )
+          .join('')}
       </div>
       ${!clients.length ? emptyState('Aún no tienes clientes', 'Crea tu primera cita para empezar tu cartera.') : ''}`;
   }
@@ -392,8 +490,11 @@
         </div>
       </div>
       <div class="section-title" style="margin-bottom:12px">Requieren tu atención (${items.length})</div>
-      ${items.length ? `<div class="card">${items.map((it, i) => reminderRow(it, i)).join('')}</div>`
-        : `<div class="card">${emptyState('Todo bajo control', 'No hay acciones pendientes en las próximas horas.')}</div>`}`;
+      ${
+        items.length
+          ? `<div class="card">${items.map((it, i) => reminderRow(it, i)).join('')}</div>`
+          : `<div class="card">${emptyState('Todo bajo control', 'No hay acciones pendientes en las próximas horas.')}</div>`
+      }`;
   }
 
   function reminderRow(it, i) {
@@ -402,9 +503,11 @@
     return `
       <div class="agenda-row list-item-in" style="animation-delay:${i * 35}ms">
         <div class="stat-ico" style="width:38px;height:38px;margin:0;background:${call ? 'var(--warn-bg)' : 'var(--info-bg)'};color:${call ? 'var(--warn)' : 'var(--info)'}">
-          ${call
-            ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>'
-            : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>'}
+          ${
+            call
+              ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>'
+              : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>'
+          }
         </div>
         <div style="flex:1;min-width:0">
           <div style="font-weight:600">${call ? '☎ Llamar a ' : 'Próxima: '}${UI.escape(a.client_name)}</div>
@@ -507,15 +610,19 @@
       toast('warn', 'Faltan datos', 'Cliente, fecha y hora son obligatorios.');
       return;
     }
-    const btn = $('#saveBtn'); btn.disabled = true; btn.textContent = 'Guardando…';
+    const btn = $('#saveBtn');
+    btn.disabled = true;
+    btn.textContent = 'Guardando…';
     try {
       if (state.editingId) {
         await API.update(state.editingId, data);
         toast('success', 'Cita actualizada', `${data.client_name} fue guardada.`);
       } else {
         const r = await API.create(data);
-        if (r.mail && r.mail.ok) toast('success', 'Cita creada', 'Se envió la notificación por correo.');
-        else if (r.mail && r.mail.message && r.mail.message !== 'demo' && !API.demoMode) toast('success', 'Cita creada', 'Guardada. (Correo no enviado: revisa Configuración.)');
+        if (r.mail && r.mail.ok)
+          toast('success', 'Cita creada', 'Se envió la notificación por correo.');
+        else if (r.mail && r.mail.message && r.mail.message !== 'demo' && !API.demoMode)
+          toast('success', 'Cita creada', 'Guardada. (Correo no enviado: revisa Configuración.)');
         else toast('success', 'Cita creada', `${data.client_name} se agendó correctamente.`);
       }
       closeModal('formOverlay');
@@ -524,7 +631,8 @@
     } catch (e) {
       toast('error', e.message);
     } finally {
-      btn.disabled = false; btn.textContent = state.editingId ? 'Guardar cambios' : 'Guardar cita';
+      btn.disabled = false;
+      btn.textContent = state.editingId ? 'Guardar cambios' : 'Guardar cita';
     }
   }
 
@@ -537,7 +645,8 @@
         <div style="color:var(--text-faint);margin-top:2px">${icon}</div>
         <div><div class="cell-sub">${label}</div><div style="font-weight:550;font-size:14px;margin-top:1px">${UI.escape(val) || '—'}</div></div>
       </div>`;
-    const ic = (p) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+    const ic = (p) =>
+      `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
     $('#detailBody').innerHTML = `
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
         <div class="avatar" style="width:46px;height:46px;font-size:16px">${UI.initials(a.client_name)}</div>
@@ -556,19 +665,40 @@
   }
 
   async function complete(id) {
-    try { await API.complete(id); toast('success', 'Cita completada', 'Marcada como realizada.'); await loadAll(); render(); }
-    catch (e) { toast('error', e.message); }
+    try {
+      await API.complete(id);
+      toast('success', 'Cita completada', 'Marcada como realizada.');
+      await loadAll();
+      render();
+    } catch (e) {
+      toast('error', e.message);
+    }
   }
   async function markContacted(id, val) {
-    try { await API.setContacted(id, val); toast('success', 'Cliente contactado', 'Estado actualizado.'); await loadAll(); render(); }
-    catch (e) { toast('error', e.message); }
+    try {
+      await API.setContacted(id, val);
+      toast('success', 'Cliente contactado', 'Estado actualizado.');
+      await loadAll();
+      render();
+    } catch (e) {
+      toast('error', e.message);
+    }
   }
   async function remove(id) {
     const a = state.appointments.find((x) => x.id == id);
-    const ok = await confirm({ title: '¿Eliminar cita?', message: `Se eliminará la cita con ${a ? a.client_name : 'este cliente'}. Esta acción no se puede deshacer.` });
+    const ok = await confirm({
+      title: '¿Eliminar cita?',
+      message: `Se eliminará la cita con ${a ? a.client_name : 'este cliente'}. Esta acción no se puede deshacer.`,
+    });
     if (!ok) return;
-    try { await API.remove(id); toast('success', 'Cita eliminada', 'Se quitó de tu agenda.'); await loadAll(); render(); }
-    catch (e) { toast('error', e.message); }
+    try {
+      await API.remove(id);
+      toast('success', 'Cita eliminada', 'Se quitó de tu agenda.');
+      await loadAll();
+      render();
+    } catch (e) {
+      toast('error', e.message);
+    }
   }
 
   /* ----------------------------- Configuración --------------------------- */
@@ -586,7 +716,9 @@
       state.settings = await API.getSettings();
       refreshChrome();
       toast('success', 'Configuración guardada', 'Tus cambios se aplicaron.');
-    } catch (e) { toast('error', e.message); }
+    } catch (e) {
+      toast('error', e.message);
+    }
   }
   async function testEmail() {
     toast('info', 'Enviando', 'Probando tu configuración de correo…');
@@ -594,13 +726,20 @@
       const r = await API.testEmail();
       if (r.ok) toast('success', 'Correo enviado', 'Revisa tu bandeja de entrada.');
       else toast('error', 'No se pudo enviar', r.message || 'Revisa tus credenciales.');
-    } catch (e) { toast('error', e.message); }
+    } catch (e) {
+      toast('error', e.message);
+    }
   }
 
   /* ------------------------------- Respaldo ------------------------------ */
   function exportBackup() {
     if (API.demoMode) {
-      const payload = { app: 'inmocitas-crm', version: 1, exported_at: new Date().toISOString(), appointments: state.appointments };
+      const payload = {
+        app: 'inmocitas-crm',
+        version: 1,
+        exported_at: new Date().toISOString(),
+        appointments: state.appointments,
+      };
       downloadJSON(payload, `respaldo-citas-${today()}.json`);
       toast('success', 'Respaldo exportado', 'Archivo descargado.');
       return;
@@ -611,28 +750,55 @@
   function downloadJSON(obj, filename) {
     const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
     URL.revokeObjectURL(url);
   }
   async function importBackup(ev) {
-    const file = ev.target.files[0]; if (!file) return;
+    const file = ev.target.files[0];
+    if (!file) return;
     try {
       const text = await file.text();
       const data = JSON.parse(text);
       const list = Array.isArray(data) ? data : data.appointments;
       if (!Array.isArray(list)) throw new Error('Formato no reconocido.');
-      const replace = await confirm({ title: 'Importar respaldo', message: `Se encontraron ${list.length} citas. ¿Reemplazar las actuales? (Cancelar = agregar a las existentes)`, okText: 'Reemplazar' });
-      const r = await API.importBackup({ appointments: list, mode: replace ? 'replace' : 'append' });
+      const replace = await confirm({
+        title: 'Importar respaldo',
+        message: `Se encontraron ${list.length} citas. ¿Reemplazar las actuales? (Cancelar = agregar a las existentes)`,
+        okText: 'Reemplazar',
+      });
+      const r = await API.importBackup({
+        appointments: list,
+        mode: replace ? 'replace' : 'append',
+      });
       toast('success', 'Respaldo importado', `${r.imported ?? list.length} citas restauradas.`);
-      if (r.skipped) toast('warn', `${r.skipped} cita(s) omitida(s)`, r.invalid && r.invalid[0] ? `Fila ${r.invalid[0].row}: ${r.invalid[0].error}` : 'Tenían datos inválidos.');
-      await loadAll(); go('appointments');
-    } catch (e) { toast('error', 'No se pudo importar', e.message); }
+      if (r.skipped)
+        toast(
+          'warn',
+          `${r.skipped} cita(s) omitida(s)`,
+          r.invalid && r.invalid[0]
+            ? `Fila ${r.invalid[0].row}: ${r.invalid[0].error}`
+            : 'Tenían datos inválidos.'
+        );
+      await loadAll();
+      go('appointments');
+    } catch (e) {
+      toast('error', 'No se pudo importar', e.message);
+    }
     ev.target.value = '';
   }
 
   /* ------------------------------ Calendario nav ------------------------- */
-  function setCalMode(m) { state.calMode = m; renderCalendar(); }
-  function calToday() { state.calCursor = new Date(); renderCalendar(); }
+  function setCalMode(m) {
+    state.calMode = m;
+    renderCalendar();
+  }
+  function calToday() {
+    state.calCursor = new Date();
+    renderCalendar();
+  }
   function calNav(dir) {
     const c = state.calCursor;
     if (state.calMode === 'mes') c.setMonth(c.getMonth() + dir);
@@ -641,11 +807,20 @@
     state.calCursor = new Date(c);
     renderCalendar();
   }
-  function setFilter(f) { state.filter = f; renderAppointments(); }
+  function setFilter(f) {
+    state.filter = f;
+    renderAppointments();
+  }
 
   /* ------------------------------ Sidebar móvil -------------------------- */
-  function openSidebar() { $('#sidebar').classList.add('open'); $('#scrim').classList.add('open'); }
-  function closeSidebar() { $('#sidebar').classList.remove('open'); $('#scrim').classList.remove('open'); }
+  function openSidebar() {
+    $('#sidebar').classList.add('open');
+    $('#scrim').classList.add('open');
+  }
+  function closeSidebar() {
+    $('#sidebar').classList.remove('open');
+    $('#scrim').classList.remove('open');
+  }
 
   /* ------------------------------- Helpers UI ---------------------------- */
   function emptyState(title, msg) {
@@ -665,18 +840,35 @@
     $('#saveBtn').addEventListener('click', save);
     $('#menuBtn').addEventListener('click', openSidebar);
     $('#scrim').addEventListener('click', closeSidebar);
-    $('#apptForm').addEventListener('submit', (e) => { e.preventDefault(); save(); });
+    $('#apptForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      save();
+    });
 
     loadAll().then(render);
     // Refresco suave de "relativo" cada minuto
-    setInterval(() => { if (state.view === 'dashboard' || state.view === 'reminders') render(); }, 60000);
+    setInterval(() => {
+      if (state.view === 'dashboard' || state.view === 'reminders') render();
+    }, 60000);
   }
 
   // API pública para los onclick inline
   window.App = {
-    go, openForm, save, detail, complete, markContacted, remove,
-    saveSettings, testEmail, exportBackup, importBackup,
-    setCalMode, calToday, calNav, setFilter,
+    go,
+    openForm,
+    save,
+    detail,
+    complete,
+    markContacted,
+    remove,
+    saveSettings,
+    testEmail,
+    exportBackup,
+    importBackup,
+    setCalMode,
+    calToday,
+    calNav,
+    setFilter,
   };
 
   document.addEventListener('DOMContentLoaded', init);

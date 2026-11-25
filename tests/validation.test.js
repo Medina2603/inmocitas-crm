@@ -10,7 +10,16 @@ describe('isValidDate', () => {
     assert.equal(isValidDate('2028-02-29'), true); // bisiesto
   });
   test('rechaza fechas que no existen o con otro formato', () => {
-    for (const d of ['2026-02-31', '2027-02-29', '2026-13-01', '2026-00-10', '10/12/2026', '2026-1-5', '1999-01-01', '']) {
+    for (const d of [
+      '2026-02-31',
+      '2027-02-29',
+      '2026-13-01',
+      '2026-00-10',
+      '10/12/2026',
+      '2026-1-5',
+      '1999-01-01',
+      '',
+    ]) {
       assert.equal(isValidDate(d), false, d);
     }
   });
@@ -43,7 +52,13 @@ describe('validateAppointment (crear)', () => {
   });
 
   test('valida correo, teléfono, estado y contactado', () => {
-    const v = validateAppointment({ ...BASE, email: 'juan@', phone: '123', status: 'listo', contacted: 'quizás' });
+    const v = validateAppointment({
+      ...BASE,
+      email: 'juan@',
+      phone: '123',
+      status: 'listo',
+      contacted: 'quizás',
+    });
     assert.deepEqual(Object.keys(v.errors).sort(), ['contacted', 'email', 'phone', 'status']);
   });
 

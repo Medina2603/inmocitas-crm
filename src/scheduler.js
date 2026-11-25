@@ -56,12 +56,7 @@ async function tick() {
     }
 
     // Alerta "llamar al cliente" si no fue contactado
-    if (
-      a.contacted === 0 &&
-      a.call_alert === 0 &&
-      mins <= CALL_ALERT_MINUTES &&
-      mins > 0
-    ) {
+    if (a.contacted === 0 && a.call_alert === 0 && mins <= CALL_ALERT_MINUTES && mins > 0) {
       await mailer.sendCallAlert(a);
       db.prepare('UPDATE appointments SET call_alert = 1 WHERE id = ?').run(a.id);
       console.log(`  ☎ Alerta de llamada enviada para ${a.client_name}`);

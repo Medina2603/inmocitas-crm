@@ -11,11 +11,19 @@ const UI = (() => {
     document.documentElement.classList.toggle('dark', dark);
     $('#iconMoon').style.display = dark ? 'none' : 'block';
     $('#iconSun').style.display = dark ? 'block' : 'none';
-    try { localStorage.setItem('inmocitas-theme', theme); } catch (e) { /* almacenamiento no disponible */ }
+    try {
+      localStorage.setItem('inmocitas-theme', theme);
+    } catch (e) {
+      /* almacenamiento no disponible */
+    }
   }
   function initTheme() {
     let saved;
-    try { saved = localStorage.getItem('inmocitas-theme'); } catch (e) { /* almacenamiento no disponible */ }
+    try {
+      saved = localStorage.getItem('inmocitas-theme');
+    } catch (e) {
+      /* almacenamiento no disponible */
+    }
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     applyTheme(saved || (prefersDark ? 'dark' : 'light'));
     $('#themeBtn').addEventListener('click', () => {
@@ -31,10 +39,18 @@ const UI = (() => {
     info: '<line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/><circle cx="12" cy="12" r="10"/>',
     warn: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
   };
-  const titles = { success: 'Listo', error: 'Algo salió mal', info: 'Información', warn: 'Atención' };
+  const titles = {
+    success: 'Listo',
+    error: 'Algo salió mal',
+    info: 'Información',
+    warn: 'Atención',
+  };
 
   function toast(type, title, msg) {
-    if (typeof msg === 'undefined') { msg = title; title = titles[type] || ''; }
+    if (typeof msg === 'undefined') {
+      msg = title;
+      title = titles[type] || '';
+    }
     const el = document.createElement('div');
     el.className = `toast t-${type}`;
     el.innerHTML = `
@@ -48,16 +64,28 @@ const UI = (() => {
   }
 
   /* -------------------------------- Modales ------------------------------ */
-  function openModal(id) { $('#' + id).classList.add('open'); }
-  function closeModal(id) { $('#' + id).classList.remove('open'); }
-  function closeAll() { $$('.overlay').forEach((o) => o.classList.remove('open')); }
+  function openModal(id) {
+    $('#' + id).classList.add('open');
+  }
+  function closeModal(id) {
+    $('#' + id).classList.remove('open');
+  }
+  function closeAll() {
+    $$('.overlay').forEach((o) => o.classList.remove('open'));
+  }
 
   function initModals() {
     $$('.overlay').forEach((ov) => {
-      ov.addEventListener('click', (e) => { if (e.target === ov) ov.classList.remove('open'); });
-      $$('[data-close]', ov).forEach((b) => b.addEventListener('click', () => ov.classList.remove('open')));
+      ov.addEventListener('click', (e) => {
+        if (e.target === ov) ov.classList.remove('open');
+      });
+      $$('[data-close]', ov).forEach((b) =>
+        b.addEventListener('click', () => ov.classList.remove('open'))
+      );
     });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeAll();
+    });
   }
 
   /* Confirmación reutilizable (promesa) */
@@ -68,18 +96,50 @@ const UI = (() => {
       const okBtn = $('#confirmOk');
       okBtn.textContent = okText;
       openModal('confirmOverlay');
-      const cleanup = () => { okBtn.onclick = null; $$('[data-close]', $('#confirmOverlay')).forEach((b) => (b.onclick = null)); };
-      okBtn.onclick = () => { cleanup(); closeModal('confirmOverlay'); resolve(true); };
-      $$('#confirmOverlay [data-close]').forEach((b) => (b.onclick = () => { cleanup(); resolve(false); }));
+      const cleanup = () => {
+        okBtn.onclick = null;
+        $$('[data-close]', $('#confirmOverlay')).forEach((b) => (b.onclick = null));
+      };
+      okBtn.onclick = () => {
+        cleanup();
+        closeModal('confirmOverlay');
+        resolve(true);
+      };
+      $$('#confirmOverlay [data-close]').forEach(
+        (b) =>
+          (b.onclick = () => {
+            cleanup();
+            resolve(false);
+          })
+      );
     });
   }
 
   /* ------------------------------- Formato ------------------------------- */
   const DOW = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-  const MON = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const MON = [
+    'enero',
+    'febrero',
+    'marzo',
+    'abril',
+    'mayo',
+    'junio',
+    'julio',
+    'agosto',
+    'septiembre',
+    'octubre',
+    'noviembre',
+    'diciembre',
+  ];
 
-  function parseDate(dateStr) { const [y, m, d] = dateStr.split('-').map(Number); return new Date(y, m - 1, d); }
-  function todayStr() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  function parseDate(dateStr) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
 
   function fmtDate(dateStr) {
     const d = parseDate(dateStr);
@@ -107,19 +167,50 @@ const UI = (() => {
     return days === 1 ? 'Mañana' : `En ${days} días`;
   }
   function initials(name) {
-    return name.split(' ').filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join('');
+    return name
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((s) => s[0].toUpperCase())
+      .join('');
   }
-  const STATUS_LABEL = { pendiente: 'Pendiente', confirmada: 'Confirmada', completada: 'Completada', cancelada: 'Cancelada' };
+  const STATUS_LABEL = {
+    pendiente: 'Pendiente',
+    confirmada: 'Confirmada',
+    completada: 'Completada',
+    cancelada: 'Cancelada',
+  };
   function statusBadge(s) {
     return `<span class="badge b-${s}"><span class="dot"></span>${STATUS_LABEL[s] || s}</span>`;
   }
   function escape(str = '') {
-    return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    return String(str).replace(
+      /[&<>"']/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    );
   }
 
   return {
-    $, $$, initTheme, toast, openModal, closeModal, closeAll, initModals, confirm,
-    fmtDate, fmtDateShort, fmtTime, relative, initials, statusBadge, parseDate,
-    todayStr, escape, DOW, MON, STATUS_LABEL,
+    $,
+    $$,
+    initTheme,
+    toast,
+    openModal,
+    closeModal,
+    closeAll,
+    initModals,
+    confirm,
+    fmtDate,
+    fmtDateShort,
+    fmtTime,
+    relative,
+    initials,
+    statusBadge,
+    parseDate,
+    todayStr,
+    escape,
+    DOW,
+    MON,
+    STATUS_LABEL,
   };
 })();

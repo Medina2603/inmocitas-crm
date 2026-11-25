@@ -15,8 +15,8 @@ function openBrowser(url) {
     process.platform === 'darwin'
       ? `open "${url}"`
       : process.platform === 'win32'
-      ? `start "" "${url}"`
-      : `xdg-open "${url}"`;
+        ? `start "" "${url}"`
+        : `xdg-open "${url}"`;
   exec(cmd, () => {});
 }
 

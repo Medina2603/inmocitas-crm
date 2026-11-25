@@ -11,9 +11,7 @@ const router = express.Router();
 
 /* Exportar: devuelve un archivo JSON descargable */
 router.get('/export', (req, res) => {
-  const appointments = db
-    .prepare('SELECT * FROM appointments ORDER BY id ASC')
-    .all();
+  const appointments = db.prepare('SELECT * FROM appointments ORDER BY id ASC').all();
   const payload = {
     app: 'inmocitas-crm',
     version: 1,
@@ -22,10 +20,7 @@ router.get('/export', (req, res) => {
   };
   const stamp = new Date().toISOString().slice(0, 10);
   res.setHeader('Content-Type', 'application/json');
-  res.setHeader(
-    'Content-Disposition',
-    `attachment; filename="respaldo-citas-${stamp}.json"`
-  );
+  res.setHeader('Content-Disposition', `attachment; filename="respaldo-citas-${stamp}.json"`);
   res.send(JSON.stringify(payload, null, 2));
 });
 
@@ -34,9 +29,7 @@ router.post('/import', (req, res) => {
   const b = req.body || {};
   const list = Array.isArray(b.appointments) ? b.appointments : null;
   if (!list) {
-    return res
-      .status(400)
-      .json({ error: 'Archivo inválido: falta el arreglo "appointments".' });
+    return res.status(400).json({ error: 'Archivo inválido: falta el arreglo "appointments".' });
   }
   const mode = b.mode === 'replace' ? 'replace' : 'append';
 

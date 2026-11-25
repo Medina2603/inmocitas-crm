@@ -47,7 +47,10 @@ describe('CRUD de citas', () => {
     h.insertAppointment({ client_name: 'A', date: '2030-01-01', time: '18:00' });
     h.insertAppointment({ client_name: 'B', date: '2030-01-02', time: '08:00' });
     const res = await request(app).get('/api/appointments').expect(200);
-    assert.deepEqual(res.body.map((a) => a.client_name), ['A', 'B', 'C']);
+    assert.deepEqual(
+      res.body.map((a) => a.client_name),
+      ['A', 'B', 'C']
+    );
   });
 
   test('normaliza la hora H:MM al crear', async () => {
@@ -118,21 +121,39 @@ describe('Reprogramar reinicia los avisos (bug §2.1)', () => {
   });
   const markSent = (id) =>
     h.db
-      .prepare('UPDATE appointments SET reminder_24=1, reminder_2=1, reminder_30=1, call_alert=1 WHERE id=?')
+      .prepare(
+        'UPDATE appointments SET reminder_24=1, reminder_2=1, reminder_30=1, call_alert=1 WHERE id=?'
+      )
       .run(id);
 
   test('cambiar la hora pone las banderas en 0', async () => {
     const a = h.insertAppointment({});
     markSent(a.id);
-    const res = await request(app).put(`/api/appointments/${a.id}`).send({ time: '17:45' }).expect(200);
-    assert.deepEqual(flags(res.body), { reminder_24: 0, reminder_2: 0, reminder_30: 0, call_alert: 0 });
+    const res = await request(app)
+      .put(`/api/appointments/${a.id}`)
+      .send({ time: '17:45' })
+      .expect(200);
+    assert.deepEqual(flags(res.body), {
+      reminder_24: 0,
+      reminder_2: 0,
+      reminder_30: 0,
+      call_alert: 0,
+    });
   });
 
   test('cambiar la fecha pone las banderas en 0', async () => {
     const a = h.insertAppointment({});
     markSent(a.id);
-    const res = await request(app).put(`/api/appointments/${a.id}`).send({ date: '2030-02-01' }).expect(200);
-    assert.deepEqual(flags(res.body), { reminder_24: 0, reminder_2: 0, reminder_30: 0, call_alert: 0 });
+    const res = await request(app)
+      .put(`/api/appointments/${a.id}`)
+      .send({ date: '2030-02-01' })
+      .expect(200);
+    assert.deepEqual(flags(res.body), {
+      reminder_24: 0,
+      reminder_2: 0,
+      reminder_30: 0,
+      call_alert: 0,
+    });
   });
 
   test('editar otros campos o reenviar la misma fecha/hora las conserva', async () => {
@@ -183,10 +204,16 @@ describe('Respaldo', () => {
     h.insertAppointment({ client_name: 'Existente' });
     await request(app)
       .post('/api/backup/import')
-      .send({ mode: 'replace', appointments: [{ client_name: '', date: '2030-01-01', time: '08:00' }] })
+      .send({
+        mode: 'replace',
+        appointments: [{ client_name: '', date: '2030-01-01', time: '08:00' }],
+      })
       .expect(400);
     const list = await request(app).get('/api/appointments');
-    assert.deepEqual(list.body.map((a) => a.client_name), ['Existente']);
+    assert.deepEqual(
+      list.body.map((a) => a.client_name),
+      ['Existente']
+    );
   });
 
   test('archivo sin arreglo → 400', async () => {
@@ -196,7 +223,10 @@ describe('Respaldo', () => {
 
 describe('Configuración', () => {
   test('la contraseña SMTP se devuelve enmascarada y no se pisa con ********', async () => {
-    await request(app).put('/api/settings').send({ smtp_user: 'demo@example.com', smtp_pass: 'clave-falsa' }).expect(200);
+    await request(app)
+      .put('/api/settings')
+      .send({ smtp_user: 'demo@example.com', smtp_pass: 'clave-falsa' })
+      .expect(200);
     const res = await request(app).get('/api/settings').expect(200);
     assert.equal(res.body.smtp_pass, '********');
 

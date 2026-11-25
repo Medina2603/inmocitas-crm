@@ -10,8 +10,8 @@ archivo SQLite. Los datos **no se borran al cerrar**: solo tú eliminas citas.
 
 ![Dashboard](docs/capturas/dashboard.png)
 
-| Calendario (vista mes) | Modo oscuro |
-|---|---|
+| Calendario (vista mes)                      | Modo oscuro                                   |
+| ------------------------------------------- | --------------------------------------------- |
 | ![Calendario](docs/capturas/calendario.png) | ![Modo oscuro](docs/capturas/modo-oscuro.png) |
 
 <sub>Capturas con los datos de demostración incluidos (nombres y correos ficticios).</sub>
@@ -25,7 +25,7 @@ archivo SQLite. Los datos **no se borran al cerrar**: solo tú eliminas citas.
 - **Lista de citas** con buscador, filtros por estado y acciones rápidas.
 - **Crear / editar / eliminar / completar** citas y marcar el cliente como contactado.
 - **Recordatorios automáticos por correo**: 24 h, 2 h y 30 min antes, más alerta de
-  *“llamar al cliente”* si no se marcó como contactado.
+  _“llamar al cliente”_ si no se marcó como contactado.
 - **Configuración de Gmail SMTP** guardada localmente.
 - **Respaldo y restauración** (exportar / importar JSON).
 - **Modo claro y oscuro**, diseño responsive tipo SaaS profesional.
@@ -35,9 +35,11 @@ archivo SQLite. Los datos **no se borran al cerrar**: solo tú eliminas citas.
 ## 🚀 Instalación y uso
 
 ### Requisito único
+
 [Node.js 18 o superior](https://nodejs.org) instalado.
 
 ### Opción A — Doble clic (lo más fácil)
+
 - **Windows:** doble clic en **`start.bat`**
 - **macOS / Linux:** doble clic en **`start.sh`** (o en terminal: `./start.sh`)
 
@@ -45,6 +47,7 @@ La primera vez instala dependencias automáticamente, crea la base de datos, arr
 servidor y **abre el navegador** en `http://localhost:3000`.
 
 ### Opción B — Con un comando
+
 ```bash
 npm install      # solo la primera vez
 npm start
@@ -111,18 +114,18 @@ real-estate-crm/
 
 ## 🔌 API REST (referencia rápida)
 
-| Método | Ruta | Descripción |
-|---|---|---|
-| GET | `/api/appointments` | Listar citas |
-| POST | `/api/appointments` | Crear cita (+ notificación) |
-| PUT | `/api/appointments/:id` | Editar cita |
-| PATCH | `/api/appointments/:id/complete` | Completar |
-| PATCH | `/api/appointments/:id/contacted` | Marcar contactado |
-| DELETE | `/api/appointments/:id` | Eliminar |
-| GET / PUT | `/api/settings` | Leer / guardar configuración |
-| POST | `/api/settings/test` | Enviar correo de prueba |
-| GET | `/api/backup/export` | Descargar respaldo |
-| POST | `/api/backup/import` | Restaurar respaldo |
+| Método    | Ruta                              | Descripción                  |
+| --------- | --------------------------------- | ---------------------------- |
+| GET       | `/api/appointments`               | Listar citas                 |
+| POST      | `/api/appointments`               | Crear cita (+ notificación)  |
+| PUT       | `/api/appointments/:id`           | Editar cita                  |
+| PATCH     | `/api/appointments/:id/complete`  | Completar                    |
+| PATCH     | `/api/appointments/:id/contacted` | Marcar contactado            |
+| DELETE    | `/api/appointments/:id`           | Eliminar                     |
+| GET / PUT | `/api/settings`                   | Leer / guardar configuración |
+| POST      | `/api/settings/test`              | Enviar correo de prueba      |
+| GET       | `/api/backup/export`              | Descargar respaldo           |
+| POST      | `/api/backup/import`              | Restaurar respaldo           |
 
 **Validación.** `POST` y `PUT` de citas responden `400` con
 `{ "error": "mensaje legible", "errors": { "campo": "mensaje" } }` si:
@@ -149,4 +152,5 @@ Backend: Node.js · Express · Base de datos: SQLite (better-sqlite3) ·
 Correos: Nodemailer + Gmail SMTP · Tareas: node-cron.
 
 ## 📄 Licencia
+
 MIT — úsalo y modifícalo libremente.

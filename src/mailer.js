@@ -244,11 +244,18 @@ function notifyNewAppointment(a) {
   return sendMail({
     to,
     subject: `Nueva cita: ${a.client_name} — ${a.date} ${a.time}`,
-    html: wrap('Nueva cita agendada', `<p>Se registró una nueva cita en tu agenda:</p>${appointmentTable(a)}`),
+    html: wrap(
+      'Nueva cita agendada',
+      `<p>Se registró una nueva cita en tu agenda:</p>${appointmentTable(a)}`
+    ),
     // Adjunto normal (no icalEvent/METHOD:REQUEST): igual que en sendClientConfirmation,
     // evita que Gmail clasifique el auto-envío como invitación sospechosa y lo mande a Spam.
     attachments: [
-      { filename: 'cita.ics', content: ics, contentType: 'text/calendar; charset=utf-8; method=REQUEST' },
+      {
+        filename: 'cita.ics',
+        content: ics,
+        contentType: 'text/calendar; charset=utf-8; method=REQUEST',
+      },
     ],
   });
 }
@@ -260,7 +267,11 @@ function notifyNewAppointment(a) {
  */
 function sendClientConfirmation(appointment, settings) {
   if (!appointment.email) {
-    return Promise.resolve({ ok: false, skipped: true, message: 'El cliente no tiene correo registrado.' });
+    return Promise.resolve({
+      ok: false,
+      skipped: true,
+      message: 'El cliente no tiene correo registrado.',
+    });
   }
   const s = settings || getSettings();
   const advisorName = s.advisor_name || 'Asesor Inmobiliario';
@@ -289,7 +300,11 @@ function sendClientConfirmation(appointment, settings) {
     // Adjunto normal (no icalEvent): evita que Gmail lo clasifique como
     // invitación de calendario y lo mande a Spam del cliente.
     attachments: [
-      { filename: 'cita.ics', content: ics, contentType: 'text/calendar; charset=utf-8; method=REQUEST' },
+      {
+        filename: 'cita.ics',
+        content: ics,
+        contentType: 'text/calendar; charset=utf-8; method=REQUEST',
+      },
     ],
   });
 }
@@ -301,8 +316,7 @@ function sendReminder(a, label) {
   return sendMail({
     to,
     subject: `Recordatorio (${label}): ${a.client_name} — ${a.time}`,
-    html: wrap(`Recordatorio · ${label}`,
-      `<p>Tienes una cita próxima:</p>${appointmentTable(a)}`),
+    html: wrap(`Recordatorio · ${label}`, `<p>Tienes una cita próxima:</p>${appointmentTable(a)}`),
   });
 }
 
@@ -313,10 +327,12 @@ function sendCallAlert(a) {
   return sendMail({
     to,
     subject: `Pendiente: llamar al cliente ${a.client_name}`,
-    html: wrap('Pendiente: llamar al cliente',
+    html: wrap(
+      'Pendiente: llamar al cliente',
       `<p>La cita con <b>${a.client_name}</b> está próxima y aún no marcaste el contacto como realizado.</p>
        ${appointmentTable(a)}
-       <p style="margin-top:14px">Llama al cliente para confirmar antes de la reunión.</p>`),
+       <p style="margin-top:14px">Llama al cliente para confirmar antes de la reunión.</p>`
+    ),
   });
 }
 

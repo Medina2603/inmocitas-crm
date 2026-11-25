@@ -48,7 +48,8 @@ router.put('/', (req, res) => {
 router.post('/test', async (req, res) => {
   const s = mailer.getSettings();
   const to = s.advisor_email || s.smtp_user;
-  if (!to) return res.status(400).json({ ok: false, message: 'Configura un correo de asesor primero.' });
+  if (!to)
+    return res.status(400).json({ ok: false, message: 'Configura un correo de asesor primero.' });
   const result = await mailer.sendMail({
     to,
     subject: 'Prueba de correo — InmoCitas CRM',

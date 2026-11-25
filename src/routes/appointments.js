@@ -14,9 +14,7 @@ function getOne(id) {
 
 /* GET /api/appointments  — lista completa (orden por fecha/hora) */
 router.get('/', (req, res) => {
-  const rows = db
-    .prepare('SELECT * FROM appointments ORDER BY date ASC, time ASC')
-    .all();
+  const rows = db.prepare('SELECT * FROM appointments ORDER BY date ASC, time ASC').all();
   res.json(rows);
 });
 

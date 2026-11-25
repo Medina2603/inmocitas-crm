@@ -16,15 +16,99 @@ const API = (() => {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   };
   let demoData = [
-    { id: 1, client_name: 'María Fernanda Gómez', phone: '+57 310 555 0182', email: 'maria.gomez@example.com', address: 'Cra. 7 #71-21, Apto 904, Bogotá', date: dStr(0), time: '10:30', notes: 'Interesada en apartamento de 2 habitaciones, presupuesto 450M.', status: 'confirmada', contacted: 1 },
-    { id: 2, client_name: 'Carlos Ramírez', phone: '+57 320 555 7741', email: 'carlos.ramirez@example.com', address: 'Calle 100 #11-60, Oficina 305, Bogotá', date: dStr(0), time: '15:00', notes: 'Visita de local comercial. Confirmar parqueadero.', status: 'pendiente', contacted: 0 },
-    { id: 3, client_name: 'Laura Jiménez', phone: '+57 315 555 2290', email: 'laura.jimenez@example.com', address: 'Av. 19 #120-71, Casa 3, Bogotá', date: dStr(1), time: '09:00', notes: 'Segunda visita, viene con su pareja.', status: 'confirmada', contacted: 1 },
-    { id: 4, client_name: 'Andrés Torres', phone: '+57 301 555 8810', email: 'andres.torres@example.com', address: 'Cra. 15 #93-75, Piso 8, Bogotá', date: dStr(2), time: '11:00', notes: 'Inversionista, busca renta. Mostrar 3 opciones.', status: 'pendiente', contacted: 0 },
-    { id: 5, client_name: 'Diana Castaño', phone: '+57 312 555 4455', email: 'diana.castano@example.com', address: 'Calle 26 #68-35, Torre B, Bogotá', date: dStr(4), time: '16:30', notes: 'Pendiente de aprobación de crédito.', status: 'pendiente', contacted: 1 },
-    { id: 6, client_name: 'Julián Mejía', phone: '+57 318 555 9032', email: 'julian.mejia@example.com', address: 'Cra. 11 #82-01, Apto 502, Bogotá', date: dStr(-2), time: '14:00', notes: 'Cierre exitoso. Firma de promesa de compraventa.', status: 'completada', contacted: 1 },
-    { id: 7, client_name: 'Paola Rincón', phone: '+57 304 555 1188', email: 'paola.rincon@example.com', address: 'Calle 53 #25-40, Bogotá', date: dStr(-5), time: '10:00', notes: 'No asistió. Reagendar.', status: 'cancelada', contacted: 1 },
+    {
+      id: 1,
+      client_name: 'María Fernanda Gómez',
+      phone: '+57 310 555 0182',
+      email: 'maria.gomez@example.com',
+      address: 'Cra. 7 #71-21, Apto 904, Bogotá',
+      date: dStr(0),
+      time: '10:30',
+      notes: 'Interesada en apartamento de 2 habitaciones, presupuesto 450M.',
+      status: 'confirmada',
+      contacted: 1,
+    },
+    {
+      id: 2,
+      client_name: 'Carlos Ramírez',
+      phone: '+57 320 555 7741',
+      email: 'carlos.ramirez@example.com',
+      address: 'Calle 100 #11-60, Oficina 305, Bogotá',
+      date: dStr(0),
+      time: '15:00',
+      notes: 'Visita de local comercial. Confirmar parqueadero.',
+      status: 'pendiente',
+      contacted: 0,
+    },
+    {
+      id: 3,
+      client_name: 'Laura Jiménez',
+      phone: '+57 315 555 2290',
+      email: 'laura.jimenez@example.com',
+      address: 'Av. 19 #120-71, Casa 3, Bogotá',
+      date: dStr(1),
+      time: '09:00',
+      notes: 'Segunda visita, viene con su pareja.',
+      status: 'confirmada',
+      contacted: 1,
+    },
+    {
+      id: 4,
+      client_name: 'Andrés Torres',
+      phone: '+57 301 555 8810',
+      email: 'andres.torres@example.com',
+      address: 'Cra. 15 #93-75, Piso 8, Bogotá',
+      date: dStr(2),
+      time: '11:00',
+      notes: 'Inversionista, busca renta. Mostrar 3 opciones.',
+      status: 'pendiente',
+      contacted: 0,
+    },
+    {
+      id: 5,
+      client_name: 'Diana Castaño',
+      phone: '+57 312 555 4455',
+      email: 'diana.castano@example.com',
+      address: 'Calle 26 #68-35, Torre B, Bogotá',
+      date: dStr(4),
+      time: '16:30',
+      notes: 'Pendiente de aprobación de crédito.',
+      status: 'pendiente',
+      contacted: 1,
+    },
+    {
+      id: 6,
+      client_name: 'Julián Mejía',
+      phone: '+57 318 555 9032',
+      email: 'julian.mejia@example.com',
+      address: 'Cra. 11 #82-01, Apto 502, Bogotá',
+      date: dStr(-2),
+      time: '14:00',
+      notes: 'Cierre exitoso. Firma de promesa de compraventa.',
+      status: 'completada',
+      contacted: 1,
+    },
+    {
+      id: 7,
+      client_name: 'Paola Rincón',
+      phone: '+57 304 555 1188',
+      email: 'paola.rincon@example.com',
+      address: 'Calle 53 #25-40, Bogotá',
+      date: dStr(-5),
+      time: '10:00',
+      notes: 'No asistió. Reagendar.',
+      status: 'cancelada',
+      contacted: 1,
+    },
   ];
-  let demoSettings = { advisor_name: 'Asesor Demo', advisor_email: '', smtp_user: '', smtp_pass: '', notify_on_create: '1', reminders_enabled: '1' };
+  let demoSettings = {
+    advisor_name: 'Asesor Demo',
+    advisor_email: '',
+    smtp_user: '',
+    smtp_pass: '',
+    notify_on_create: '1',
+    reminders_enabled: '1',
+  };
   let demoSeq = 100;
 
   async function req(method, url, body) {
@@ -49,7 +133,9 @@ const API = (() => {
       // Solo caemos a demo si es error de red (backend ausente)
       if (e instanceof TypeError) {
         demoMode = true;
-        UI && UI.toast && UI.toast('info', 'Modo demostración', 'Sin backend: mostrando datos simulados.');
+        UI &&
+          UI.toast &&
+          UI.toast('info', 'Modo demostración', 'Sin backend: mostrando datos simulados.');
         return demoFn();
       }
       throw e;
@@ -57,7 +143,9 @@ const API = (() => {
   }
 
   return {
-    get demoMode() { return demoMode; },
+    get demoMode() {
+      return demoMode;
+    },
 
     list: () =>
       safe('GET', '/appointments', null, () =>
@@ -99,7 +187,10 @@ const API = (() => {
       }),
 
     getSettings: () =>
-      safe('GET', '/settings', null, () => ({ ...demoSettings, smtp_pass: demoSettings.smtp_pass ? '********' : '' })),
+      safe('GET', '/settings', null, () => ({
+        ...demoSettings,
+        smtp_pass: demoSettings.smtp_pass ? '********' : '',
+      })),
 
     saveSettings: (data) =>
       safe('PUT', '/settings', data, () => {
@@ -108,7 +199,10 @@ const API = (() => {
       }),
 
     testEmail: () =>
-      safe('POST', '/settings/test', null, () => ({ ok: false, message: 'No disponible en modo demo.' })),
+      safe('POST', '/settings/test', null, () => ({
+        ok: false,
+        message: 'No disponible en modo demo.',
+      })),
 
     exportUrl: () => base + '/backup/export',
 
