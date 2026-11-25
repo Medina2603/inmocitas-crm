@@ -1,184 +1,204 @@
-# InmoCitas CRM 🏠
+# Visitas CRM 🗂️
 
-CRM **100 % local** para que un asesor inmobiliario gestione sus citas con clientes,
-reciba **recordatorios automáticos por correo** y mantenga un **historial permanente**.
+Agenda para un **asesor comercial que visita negocios** (tiendas, restaurantes,
+droguerías…) para ofrecer el software de su empresa. Registra cada visita con el
+negocio y la persona de contacto, envía **recordatorios por correo** y avisa cuándo
+**llamar al cliente** antes de ir. Incluye un **asistente de IA con tool calling**
+para agendar y actualizar visitas escribiendo en lenguaje natural.
 
-Sin servidores externos. Sin base de datos en la nube. Todo vive en tu computador en un
-archivo SQLite. Los datos **no se borran al cerrar**: solo tú eliminas citas.
+![stack](https://img.shields.io/badge/Node.js-Express-1c2b4a) ![db](https://img.shields.io/badge/SQLite-better--sqlite3-16a34a) ![ia](https://img.shields.io/badge/IA-Ollama%20%7C%20OpenAI--compatible-7c3aed) ![tests](https://img.shields.io/badge/tests-77%20%2B%20eval%2019%2F19-2f6df6)
 
-![stack](https://img.shields.io/badge/Node.js-Express-1c2b4a) ![db](https://img.shields.io/badge/SQLite-local-16a34a) ![ui](https://img.shields.io/badge/UI-Tailwind%20CSS-2f6df6)
+![Dashboard](docs/capturas/dashboard.jpg)
 
-![Dashboard](docs/capturas/dashboard.png)
+| Calendario (vista mes)                      | Asistente de IA                           |
+| ------------------------------------------- | ----------------------------------------- |
+| ![Calendario](docs/capturas/calendario.jpg) | ![Asistente](docs/capturas/asistente.jpg) |
 
-| Calendario (vista mes)                      | Modo oscuro                                   |
-| ------------------------------------------- | --------------------------------------------- |
-| ![Calendario](docs/capturas/calendario.png) | ![Modo oscuro](docs/capturas/modo-oscuro.png) |
-
-<sub>Capturas con los datos de demostración incluidos (nombres y correos ficticios).</sub>
+<sub>Capturas con los datos de demostración incluidos (negocios y correos ficticios).</sub>
 
 ---
 
 ## ✨ Qué incluye
 
-- **Dashboard** con saludo, fecha, tarjetas resumen (hoy, próximas, pendientes, completadas).
-- **Calendario** visual con vistas **día / semana / mes** y citas con color por estado.
-- **Lista de citas** con buscador, filtros por estado y acciones rápidas.
-- **Crear / editar / eliminar / completar** citas y marcar el cliente como contactado.
-- **Recordatorios automáticos por correo**: 24 h, 2 h y 30 min antes, más alerta de
-  _“llamar al cliente”_ si no se marcó como contactado.
-- **Configuración de Gmail SMTP** guardada localmente.
-- **Respaldo y restauración** (exportar / importar JSON).
-- **Modo claro y oscuro**, diseño responsive tipo SaaS profesional.
+- **Dashboard**: visitas de hoy, próximas, clientes por contactar y visitas realizadas.
+- **Calendario** con vistas **día / semana / mes** y colores por estado.
+- **Lista de visitas** con buscador (negocio, contacto, teléfono, dirección) y filtros.
+- **Clientes**: negocios de la cartera con su contacto, número de visitas y última visita.
+- **Recordatorios por correo** 24 h, 2 h y 30 min antes, y alerta de **“llamar al cliente”**
+  si aún no se marcó como contactado. Llegan al **correo del negocio** (Gmail / Workspace).
+- **Asistente de IA** (opcional): _“Agenda a la Ferretería El Martillo el viernes a las 3”_,
+  _“Ya llamé a Carlos”_, _“La visita de la panadería ya la hice”_. Los cambios siempre
+  se confirman con un botón.
+- **Inicio de sesión** con contraseña para publicar la app en internet.
+- **Respaldo y restauración** (JSON), **modo oscuro** y diseño **adaptado a celular**.
 
 ---
 
 ## 🚀 Instalación y uso
 
-### Requisito único
-
-[Node.js 20 o superior](https://nodejs.org) instalado.
-
-### Opción A — Doble clic (lo más fácil)
-
-- **Windows:** doble clic en **`start.bat`**
-- **macOS / Linux:** doble clic en **`start.sh`** (o en terminal: `./start.sh`)
-
-La primera vez instala dependencias automáticamente, crea la base de datos, arranca el
-servidor y **abre el navegador** en `http://localhost:3000`.
-
-### Opción B — Con un comando
+Requisito: [Node.js 20 o superior](https://nodejs.org).
 
 ```bash
 npm install      # solo la primera vez
-npm start
+npm start        # abre http://localhost:3000
 ```
 
-Para detener: cierra la ventana de la terminal (o `Ctrl + C`).
+O doble clic en **`start.sh`** (macOS / Linux) o **`start.bat`** (Windows).
+
+La configuración opcional va en un archivo **`.env`** (copia `.env.example`). Sin `.env`
+la app funciona en local, sin contraseña y sin asistente.
+
+### Correo del negocio (Gmail)
+
+1. Activa la verificación en dos pasos en la cuenta de Google del negocio.
+2. Crea una **contraseña de aplicación** en https://myaccount.google.com/apppasswords.
+3. En la app: **Configuración** → correo del negocio, cuenta Gmail y esa contraseña.
+4. **Enviar correo de prueba** para verificar.
 
 ---
 
-## 📧 Configurar el correo (Gmail)
+## 🤖 Asistente de IA
 
-Los recordatorios usan tu cuenta de Gmail mediante una **contraseña de aplicación**
-(no tu contraseña normal):
-
-1. Activa la verificación en dos pasos en tu cuenta de Google.
-2. Entra a **https://myaccount.google.com/apppasswords** y genera una contraseña de 16 caracteres.
-3. En la app: **Configuración → Correo (Gmail SMTP)**, ingresa tu correo y esa contraseña.
-4. Pulsa **Enviar correo de prueba** para verificar.
-
-> Si no configuras el correo, la app funciona igual: solo no se envían los avisos.
-
----
-
-## 💾 Datos y respaldos
-
-- La base de datos vive en **`data/inmocitas.db`**. Es un archivo: puedes copiarlo para respaldar.
-- Para pruebas puedes usar otra carpeta sin tocar la base real:
-  `INMOCITAS_DATA_DIR=/tmp/inmocitas-test PORT=3999 NO_OPEN=1 node server.js`
-- Desde **Configuración → Respaldo** puedes **Exportar** (descarga un `.json`) e **Importar**.
-- Al importar puedes **reemplazar** todo o **agregar** a lo existente.
-
----
-
-## 🗂️ Estructura del proyecto
-
-```
-real-estate-crm/
-├── server.js              # Arranque: listen + scheduler + abre el navegador
-├── eslint.config.js       # ESLint (formato con Prettier: .prettierrc.json)
-├── .github/workflows/     # CI: lint + tests en cada push
-├── tests/                 # node:test + supertest
-├── start.bat / start.sh   # Lanzadores de doble clic
-├── package.json
-├── README.md
-├── docs/capturas/         # Capturas del README
-├── data/                  # Base de datos SQLite (se crea sola)
-│   └── inmocitas.db
-├── src/
-│   ├── app.js             # App de Express (rutas, estáticos) sin listen
-│   ├── db.js              # SQLite: esquema + semilla inicial
-│   ├── mailer.js          # Nodemailer + Gmail SMTP
-│   ├── scheduler.js       # Recordatorios automáticos (node-cron)
-│   ├── validation.js      # Validación de los datos de una cita
-│   ├── services/
-│   │   └── appointments.js  # Operaciones de citas y búsqueda de clientes
-│   └── routes/
-│       ├── appointments.js  # CRUD de citas
-│       ├── settings.js      # Configuración y prueba de correo
-│       └── backup.js        # Exportar / importar
-└── public/                # Frontend (HTML + CSS + JS + Tailwind)
-    ├── index.html
-    ├── css/styles.css     # Sistema de diseño (tokens, componentes)
-    └── js/
-        ├── api.js         # Cliente REST (+ modo demo sin backend)
-        ├── ui.js          # Toasts, modales, tema, formato
-        └── app.js         # Vistas y lógica de la SPA
-```
-
----
-
-## 🔌 API REST (referencia rápida)
-
-| Método    | Ruta                              | Descripción                  |
-| --------- | --------------------------------- | ---------------------------- |
-| GET       | `/api/appointments`               | Listar citas                 |
-| POST      | `/api/appointments`               | Crear cita (+ notificación)  |
-| PUT       | `/api/appointments/:id`           | Editar cita                  |
-| PATCH     | `/api/appointments/:id/complete`  | Completar                    |
-| PATCH     | `/api/appointments/:id/contacted` | Marcar contactado            |
-| DELETE    | `/api/appointments/:id`           | Eliminar                     |
-| GET / PUT | `/api/settings`                   | Leer / guardar configuración |
-| POST      | `/api/settings/test`              | Enviar correo de prueba      |
-| GET       | `/api/backup/export`              | Descargar respaldo           |
-| POST      | `/api/backup/import`              | Restaurar respaldo           |
-
-**Validación.** `POST` y `PUT` de citas responden `400` con
-`{ "error": "mensaje legible", "errors": { "campo": "mensaje" } }` si:
-
-- falta el cliente, la fecha o la hora (en `PUT` solo se validan los campos enviados);
-- la fecha no es `AAAA-MM-DD` o no existe en el calendario (ej. `2026-02-31`);
-- la hora no es `HH:MM` en 24 h (se acepta `9:05` y se guarda como `09:05`);
-- el correo no tiene formato válido, el teléfono tiene menos de 7 dígitos,
-  el estado no es `pendiente|confirmada|completada|cancelada`
-  o `contacted` no es verdadero/falso;
-- algún texto supera su largo máximo (cliente 120, dirección 200, notas 2000).
-
-Al importar un respaldo se validan todas las citas: en modo **agregar** se
-omiten las inválidas (la respuesta trae `skipped` e `invalid`); en modo
-**reemplazar** se rechaza el archivo completo y no se borra nada.
-Un cuerpo que no es JSON válido devuelve `400` con mensaje en JSON.
-
----
-
-## 🧪 Desarrollo y calidad
+### Activarlo en local (gratis, con Ollama)
 
 ```bash
-npm test          # node:test + supertest (base SQLite temporal, sin enviar correos)
-npm run lint      # ESLint + Prettier (--check)
-npm run format    # aplica Prettier y las correcciones automáticas de ESLint
+brew install ollama                          # o https://ollama.com/download
+ollama serve                                 # en una terminal
+ollama pull qwen3:4b-instruct-2507-q4_K_M    # ~2,5 GB, una sola vez
+echo "AGENT_ENABLED=1" >> .env
+npm start                                    # aparece "Asistente" en el menú
 ```
 
-- **Tests** en `tests/`: validación, CRUD de citas, reinicio de avisos al
-  reprogramar, respaldo, configuración, mailer y `scheduler.tick()` con
-  **reloj simulado** (`mock.timers`) y envío de correo simulado.
-- Cada archivo de pruebas crea su propia base en una carpeta temporal
-  (`INMOCITAS_DATA_DIR`), nunca toca `data/inmocitas.db`.
-- **GitHub Actions** (`.github/workflows/ci.yml`) corre lint y tests en
-  Node 20, 22 y 24 en cada push y pull request.
-- `src/app.js` exporta la app de Express sin `listen`; `server.js` solo la
-  pone a escuchar, inicia el scheduler y abre el navegador.
+También funciona con cualquier API compatible con OpenAI
+(`AGENT_PROVIDER=openai`, `AGENT_BASE_URL`, `AGENT_MODEL`, `AGENT_API_KEY`).
 
-Para desarrollar (tests y lint) se necesita Node.js 20 o superior.
+### Cómo funciona
+
+```
+Usuario ──► POST /api/agent/chat ──► bucle del agente (src/agent/index.js)
+                                        │  prompt con tabla de fechas reales
+                                        ▼
+                                   modelo (Ollama / API OpenAI-compatible)
+                                        │  pide herramientas
+                    ┌───────────────────┴────────────────────┐
+              LECTURA (se ejecuta)                 ESCRITURA (NO se ejecuta)
+     buscar_visitas, buscar_cliente      crear, reprogramar, contactado, completar, cancelar
+                    │                                        │ valida y deja una acción pendiente
+                    ▼                                        ▼
+        src/services/appointments.js   ◄── POST /api/agent/actions/:id/confirm (botón)
+```
+
+- Las herramientas llaman al **mismo servicio** que la API REST; el modelo nunca escribe SQL.
+- Toda escritura queda **pendiente** hasta que el usuario pulsa **Confirmar**
+  (guardrail determinístico: no depende de que el modelo “decida” preguntar).
+- Límite de 5 rondas y 4 herramientas por ronda; cada turno se registra en la tabla
+  **`agent_logs`** (herramientas, tokens, duración, errores).
+- `npm test` usa un **modelo simulado**; `npm run eval:agent` evalúa el modelo real con
+  19 frases en español y reporta aciertos, latencia y tokens.
+
+### Qué falló primero y cómo se resolvió
+
+| Problema observado en las pruebas                                                                 | Solución                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `qwen3:4b` es un modelo “pensante”: 50–80 s por respuesta y el razonamiento se colaba en el texto | Variante **instruct** del mismo tamaño (≈1,7 s de media) y limpieza de bloques `<think>`                                                                                |
+| Calculaba mal “el lunes” o “mañana”                                                               | El prompt incluye una **tabla de fechas reales**; el modelo copia, no calcula                                                                                           |
+| Al reprogramar o completar debía encadenar “buscar id → modificar” y se quedaba en el primer paso | Las herramientas de cambio reciben **el nombre** (“panadería”, “Carlos”) y el **servidor resuelve** la visita; si es ambigua, devuelve los candidatos para que pregunte |
+| Inventaba fecha y hora cuando el usuario no las decía                                             | El servidor rechaza crear o reprogramar si el mensaje no menciona ningún día u hora                                                                                     |
+| Arrastraba el negocio del mensaje anterior como filtro (“¿qué tengo mañana?” → “no tienes nada”)  | El filtro de texto solo se aplica si el usuario lo dijo en el mensaje actual                                                                                            |
+| Filtraba por estado “pendiente” sin que se pidiera y pedía dirección y correo para crear          | Reglas y ejemplos concretos en el prompt                                                                                                                                |
+
+Resultado con `qwen3:4b-instruct-2507` en un MacBook M1 Pro: **19/19 casos** de la
+evaluación, ≈1,7 s por respuesta.
 
 ---
+
+## 🔐 Publicarla en internet
+
+Antes de desplegar, define en el hosting:
+
+| Variable             | Para qué                                                             |
+| -------------------- | -------------------------------------------------------------------- |
+| `AUTH_PASSWORD`      | Activa el inicio de sesión (sin ella, cualquiera vería los datos)    |
+| `SESSION_SECRET`     | Firma la cookie de sesión (`openssl rand -hex 32`)                   |
+| `TRUST_PROXY=1`      | El hosting entrega HTTPS a través de un proxy (cookie `Secure`)      |
+| `TZ=America/Bogota`  | Las visitas se guardan en hora local; el servidor debe usar la misma |
+| `INMOCITAS_DATA_DIR` | Carpeta de un **disco persistente** para la base SQLite              |
+| `NO_OPEN=1`          | No intentar abrir un navegador en el servidor                        |
+
+El asistente queda apagado si no se define `AGENT_ENABLED=1`.
+
+---
+
+## 🔌 API REST
+
+| Método          | Ruta                                | Descripción                                    |
+| --------------- | ----------------------------------- | ---------------------------------------------- |
+| GET             | `/api/health`                       | Salud (pública)                                |
+| GET / POST      | `/api/auth/me`, `/login`, `/logout` | Sesión (pública)                               |
+| GET / POST      | `/api/appointments`                 | Listar / crear visita (+ correo)               |
+| GET / PUT / DEL | `/api/appointments/:id`             | Consultar / editar / eliminar                  |
+| PATCH           | `/api/appointments/:id/complete`    | Marcar realizada                               |
+| PATCH           | `/api/appointments/:id/contacted`   | Marcar contactado                              |
+| GET / PUT       | `/api/settings`                     | Configuración (la contraseña sale enmascarada) |
+| POST            | `/api/settings/test`                | Correo de prueba                               |
+| GET / POST      | `/api/backup/export`, `/import`     | Respaldo JSON                                  |
+| GET             | `/api/agent/status`                 | Estado del asistente                           |
+| POST            | `/api/agent/chat`                   | Turno del asistente                            |
+| POST            | `/api/agent/actions/:id/confirm`    | Ejecutar la acción propuesta                   |
+| POST            | `/api/agent/actions/:id/cancel`     | Descartarla                                    |
+
+Con `AUTH_PASSWORD` definida, todo salvo salud y sesión responde `401` sin sesión.
+
+**Validación.** Crear o editar una visita responde `400` con
+`{ "error": "mensaje", "errors": { "campo": "mensaje" } }` si falta la fecha, la hora o
+**el negocio y la persona a la vez**; si la fecha no existe (`2026-02-31`) o la hora no es
+`HH:MM` en 24 h; si el correo, el teléfono (mín. 7 dígitos), el estado o `contacted`
+no son válidos, o si un texto supera su largo máximo (negocio y contacto 120,
+dirección 200, notas 2000). Al importar, en modo **agregar** se omiten las visitas
+inválidas y en modo **reemplazar** se rechaza el archivo completo sin borrar nada.
+
+---
+
+## 🗂️ Estructura
+
+```
+server.js                 Arranque: lee .env, listen, scheduler, abre el navegador
+src/
+├── app.js                App de Express sin listen (rutas, estáticos, sesión)
+├── auth.js               Inicio de sesión con contraseña (cookie firmada HMAC)
+├── db.js                 SQLite: esquema, migraciones, semilla de demostración
+├── validation.js         Validación y normalización de una visita
+├── services/appointments.js   Operaciones de visitas (las usan la API y el agente)
+├── mailer.js             Nodemailer + Gmail, plantillas, .ics
+├── scheduler.js          Recordatorios y alerta de llamada (node-cron, cada minuto)
+├── agent/                Asistente: config, cliente LLM, fechas, herramientas, bucle
+└── routes/               appointments, settings, backup, agent
+public/                   SPA en HTML + JS + CSS (index.html, login.html, js/, css/)
+tests/                    node:test + supertest; agent.eval.js evalúa el modelo real
+docs/capturas/            Capturas del README
+.github/workflows/ci.yml  Lint y tests en Node 20, 22 y 24
+```
+
+---
+
+## 🧪 Desarrollo
+
+```bash
+npm test             # 77 pruebas: base SQLite temporal, correo y modelo simulados
+npm run lint         # ESLint + Prettier
+npm run format       # aplica el formato
+npm run eval:agent   # evaluación con el modelo real (requiere ollama serve)
+```
+
+Para pruebas manuales sin tocar la base real:
+`INMOCITAS_DATA_DIR=/tmp/visitas-test PORT=3999 NO_OPEN=1 node server.js`
 
 ## 🛠️ Tecnologías
 
-Frontend: HTML5 · CSS3 · JavaScript puro · Tailwind CSS ·
-Backend: Node.js · Express · Base de datos: SQLite (better-sqlite3) ·
-Correos: Nodemailer + Gmail SMTP · Tareas: node-cron.
+Node.js · Express · SQLite (better-sqlite3) · Nodemailer · node-cron ·
+JavaScript sin framework · Tailwind CSS · Ollama / APIs compatibles con OpenAI ·
+node:test · supertest · ESLint · Prettier · GitHub Actions.
 
 ## 📄 Licencia
 
-MIT — úsalo y modifícalo libremente.
+MIT.

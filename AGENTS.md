@@ -1,4 +1,4 @@
-# AGENTS.md — InmoCitas CRM
+# AGENTS.md — Visitas CRM (repo `inmocitas-crm`)
 
 Guía para cualquier agente de código (Codex, Claude Code, etc.) en este repositorio.
 Léela completa antes de tocar código. `CLAUDE.md` solo importa este archivo: **esta
@@ -12,277 +12,220 @@ Idioma del proyecto: **español** (UI, comentarios, commits, mensajes al usuario
 
 ### Estado de git
 
-- `main` (= `origin/main`): Fases 0 y 1 integradas. La Fase 1 añadió
-  capturas al README, separó la app de `listen` e incorporó 42 pruebas,
-  ESLint, Prettier y CI en Node 20, 22 y 24.
-- Antes de cualquier tarea nueva: `git status`, `git branch -a`, `npm test`
-  y `npm run lint`.
-- El mantenimiento vive en la rama local `chore/actualizar-dependencias` y la
-  capa de datos en `refactor/capa-de-datos`. La rama local
-  `docs/proveedor-agente-local` contiene ambos cambios y este traspaso.
-- Última verificación del código de mantenimiento y de la capa de datos:
-  45 pruebas aprobadas, lint en verde y 0 vulnerabilidades según
-  `npm audit --omit=dev`. La vista local de demostración se abrió en
-  `http://localhost:3999` con una base temporal y 7 citas de ejemplo.
+- `main` (= `origin/main`): Fases 0 y 1.
+- `feat/visitas-comerciales` (local, **sin unir ni subir**): contiene todo lo de
+  Codex (`chore/actualizar-dependencias`, `refactor/capa-de-datos`,
+  `docs/proveedor-agente-local`) más:
+  - reenfoque a **visitas comerciales** (campo `business_name`, textos, correos);
+  - vista para **celular**;
+  - **asistente de IA** con tool calling (Ollama), guardrails y evaluación;
+  - **inicio de sesión** con contraseña (`AUTH_PASSWORD`);
+  - README y capturas nuevas.
+- Verificación: 77 pruebas, lint en verde, `npm run eval:agent` 19/19 con
+  `qwen3:4b-instruct-2507-q4_K_M`. UI revisada en navegador (escritorio y 390 px).
+- Antes de cualquier tarea: `git status`, `git branch -a`, `npm test`, `npm run lint`.
 
 ### Tareas pendientes, en orden
 
-**Tarea 1 — Unir la Fase 1 a `main`** ✅ Integrada por avance rápido con
-aprobación de Nicolás y publicada en `origin/main`.
-
-**Tarea 2 — Actualizar dependencias vulnerables** ✅ Completada en
-`chore/actualizar-dependencias` (basada en la Fase 1). Express 4.22.3,
-Nodemailer 10.6.1 y node-cron 4.6.0. La app requiere Node.js 20 o superior.
-`npm audit --omit=dev` reportó 0 vulnerabilidades.
-
-**Tarea 3 — Capa de datos antes del agente** ✅ Completada en
-`refactor/capa-de-datos`, sobre la rama de mantenimiento. El servicio
-`src/services/appointments.js` comparte las operaciones de citas con la API
-y expone filtros y búsqueda de clientes para el futuro agente. Las notificaciones
-al crear siguen a cargo de la ruta. El contrato HTTP conserva sus pruebas originales.
-
-**Siguiente trabajo — Mejora visual del CRM.** Priorizar dashboard y
-calendario: jerarquía visual, estados de citas fáciles de distinguir y navegación
-adaptada a pantallas pequeñas. Si se adopta React, empezar gradualmente por
-el calendario y conservar Express, SQLite y los flujos existentes. La mejora
-visual todavía no se ha implementado.
-
-**Tarea 4 — Fase 2: agente de IA** (ver §7). Continuar después de la mejora
-visual. Ollama 0.40.16 está instalado con Homebrew en el Mac M1 Pro de 16 GB.
-Se verificó `/api/version` con un servidor temporal. Para probar el modelo,
-ejecutar `ollama serve` en una terminal y `ollama run qwen3:4b` en otra;
-la primera ejecución descarga unos 2,5 GB. La descarga y la prueba real del
-modelo quedan pendientes.
-
-Evaluar en español la selección de herramientas, las citas ambiguas y la
-confirmación antes de cambios. El agente debe llamar al servicio de citas y
-usar un cliente simulado en las pruebas automáticas. Ollama es el proveedor
-elegido para el uso local sin cargos de API. OpenAI queda como opción de
-comparación si la cuenta de ChatGPT Pro dispone de créditos de API.
+1. **Unir `feat/visitas-comerciales` a `main` y subirla** (solo con aprobación de
+   Nicolás). Las ramas de Codex quedan contenidas en ella.
+2. **Despliegue para el hermano de Nicolás** (asesor comercial que usa la app desde
+   el celular). Decisiones pendientes con Nicolás: hosting gratuito y persistencia.
+   Requisitos que el hosting debe cumplir:
+   - disco **persistente** para SQLite (`INMOCITAS_DATA_DIR`) o migrar la base;
+   - proceso **siempre encendido** (el scheduler corre cada minuto: si el hosting
+     “duerme” la app, no salen recordatorios);
+   - salida SMTP a Gmail (puerto 465/587). Algunos planes gratis la bloquean: en ese
+     caso, enviar con una API de correo por HTTPS;
+   - variables: `AUTH_PASSWORD`, `SESSION_SECRET`, `TRUST_PROXY=1`,
+     `TZ=America/Bogota`, `NO_OPEN=1`. Sin `AGENT_ENABLED` (el asistente se queda
+     solo en local).
+3. Configurar en la app desplegada el **correo del negocio** (Gmail con contraseña
+   de aplicación) y enviar un correo de prueba.
 
 ### Lecciones de las sesiones anteriores
 
 - **No abrir `data/inmocitas.db` ni siquiera en solo lectura**: SQLite modifica
-  el archivo `-shm` al abrirla. Todo se prueba con `INMOCITAS_DATA_DIR`.
-- Los tests corren cada archivo en su propio proceso; `tests/helpers.js` debe
-  requerirse **antes** que cualquier módulo de `src/` (fija la base temporal).
-- Si `npm test` falla con `listen EPERM` en `127.0.0.1` dentro del sandbox de
-  Codex, repetir con permiso para que Supertest pueda abrir un puerto local.
-- El filtro SQL del scheduler usa la fecha real de SQLite (`date('now')`), por
-  eso los tests del scheduler crean citas en el futuro real y simulan solo el
-  reloj de JS (`mock.timers`). Mantener ese enfoque.
-- GitHub tuvo errores 502 al crear el repo; si `gh` falla, reintentar con pausa.
+  el archivo `-shm`. Todo se prueba con `INMOCITAS_DATA_DIR`.
+- `tests/helpers.js` debe requerirse **antes** que cualquier módulo de `src/`.
+- Si `npm test` falla con `listen EPERM` en el sandbox de Codex, repetir con permiso
+  para que Supertest abra un puerto local.
+- El filtro SQL del scheduler usa la fecha real de SQLite (`date('now')`): los tests
+  del scheduler crean citas en el futuro real y simulan solo el reloj de JS.
+- `qwen3:4b` (sin sufijo) es un modelo **pensante**: ignora `think:false`, tarda
+  50–80 s y mete su razonamiento en la respuesta. Usar la variante **instruct**.
+- Los modelos pequeños fallan encadenando herramientas, inventan fechas y arrastran
+  nombres de mensajes anteriores: por eso los guardrails viven en el **servidor**
+  (ver §6). Cualquier cambio al prompt o a las herramientas: correr `npm run eval:agent`.
 - `npm run lint` incluye `prettier --check`: correr `npm run format` antes de commitear.
+- GitHub tuvo errores 502 al crear el repo; si `gh` falla, reintentar con pausa.
 
 ---
 
 ## 1. Qué es
 
-CRM **local** para que un asesor inmobiliario gestione citas con clientes:
-dashboard, calendario (día/semana/mes), lista con filtros, clientes, recordatorios
-automáticos por correo (24 h, 2 h, 30 min) y alerta de "llamar al cliente".
-Datos en un archivo SQLite que nunca se borra solo.
+Agenda para un **asesor comercial que visita negocios** (tiendas, restaurantes,
+droguerías…) para ofrecer el software de la empresa de Nicolás. Cada visita tiene
+negocio, persona de contacto, fecha y hora. Recordatorios por correo (24 h, 2 h,
+30 min) y alerta de “llamar al cliente” al **correo del negocio**. Asistente de IA
+opcional para agendar escribiendo.
 
-Dueño: Nicolás Medina (estudiante de Ingeniería de Software, busca empleo junior).
-Este proyecto es **pieza de portafolio**: cada mejora debe poder mostrarse en una
-entrevista (código limpio, README al día, capturas, demo funcionando, CI en verde).
+Usuario real: el hermano de Nicolás, desde el celular. Dueño: Nicolás Medina
+(estudiante de Ingeniería de Software, busca empleo junior): el proyecto también es
+**pieza de portafolio** (código limpio, README al día, demo, CI en verde).
 
 ---
 
 ## 2. ⚠️ Límites — leer primero
 
-1. `data/inmocitas.db` puede tener **datos reales** de clientes y la contraseña
-   de aplicación de Gmail en la tabla `settings`. No abrirla, no imprimir su
-   contenido, no copiarla a fixtures, tests ni commits. Para pruebas usar
-   `INMOCITAS_DATA_DIR=<carpeta temporal>` (ver §4).
-2. `bzsnapshot_2026-10-22-*.zip` e `inmocitas-crm.zip` en la carpeta padre **no
-   se tocan** (el primero son backups de PostgreSQL de otro cliente).
-3. Repositorio **privado**: `git@github.com:Medina2603/inmocitas-crm.git`.
-   Trabajar por ramas (`feat/…`, `fix/…`, `chore/…`, `refactor/…`, `docs/…`).
-   No unir a `main` ni hacer push a `main` sin aprobación de Nicolás.
-   No subir `data/*.db` ni `.env` (ya están en `.gitignore`).
-4. No enviar correos reales en pruebas: SMTP vacío o Ethereal.
+1. `data/inmocitas.db` puede tener **datos reales** de clientes y la contraseña de
+   aplicación de Gmail. No abrirla, no imprimir su contenido, no copiarla a fixtures,
+   tests ni commits. Para pruebas usar `INMOCITAS_DATA_DIR=<carpeta temporal>`.
+2. `bzsnapshot_2026-10-22-*.zip` e `inmocitas-crm.zip` en la carpeta padre **no se
+   tocan** (el primero son backups de PostgreSQL de otro cliente).
+3. Repositorio **privado**: `git@github.com:Medina2603/inmocitas-crm.git`. Trabajar
+   por ramas. No unir a `main` ni hacer push a `main` sin aprobación de Nicolás.
+   No subir `data/*.db` ni `.env`.
+4. No enviar correos reales en pruebas: SMTP vacío, Ethereal o mailer simulado.
+5. La app publicada **siempre** con `AUTH_PASSWORD`.
 
 ---
 
 ## 3. Stack
 
-| Capa          | Tecnología                                                                                               |
-| ------------- | -------------------------------------------------------------------------------------------------------- |
-| Backend       | Node.js ≥ 20. Express 4 (CommonJS, `require`)                                                            |
-| Base de datos | SQLite vía `better-sqlite3` (síncrono), modo WAL                                                         |
-| Correo        | Nodemailer + Gmail SMTP (contraseña de aplicación)                                                       |
-| Tareas        | `node-cron`, cada minuto                                                                                 |
-| Frontend      | SPA en HTML + JavaScript puro + Tailwind por CDN + `public/css/styles.css`, modo oscuro con clase `dark` |
-| Calidad       | `node:test` + `supertest`, ESLint 9 (flat config) + Prettier, GitHub Actions                             |
-| Arranque      | `start.sh` / `start.bat` (instala deps si faltan y abre el navegador)                                    |
+| Capa          | Tecnología                                                                     |
+| ------------- | ------------------------------------------------------------------------------ |
+| Backend       | Node.js ≥ 20, Express 4 (CommonJS)                                             |
+| Base de datos | SQLite vía `better-sqlite3` (síncrono), WAL, migraciones simples en `db.js`    |
+| Correo        | Nodemailer 10 + Gmail SMTP (contraseña de aplicación)                          |
+| Tareas        | `node-cron` 4, cada minuto                                                     |
+| IA            | Ollama (API nativa) o API compatible con OpenAI, vía `fetch` (sin SDK)         |
+| Frontend      | SPA en HTML + JS sin framework + Tailwind por CDN + `public/css/styles.css`    |
+| Calidad       | `node:test` + `supertest`, ESLint 9 + Prettier, GitHub Actions (Node 20/22/24) |
 
-Sin build, sin TypeScript, sin framework de frontend. Mantenerlo así salvo que se
-decida migrar explícitamente.
+Sin build ni TypeScript. Sin dependencias nuevas salvo necesidad clara.
 
 ---
 
 ## 4. Comandos
 
 ```bash
-npm install                 # primera vez
-npm start                   # http://localhost:3000 y abre el navegador (base real: NO usar en pruebas)
+npm install
+npm start                    # http://localhost:3000 (lee .env si existe)
 
-# Pruebas manuales: base temporal, sin navegador, sin tocar data/
-INMOCITAS_DATA_DIR=/tmp/inmocitas-test PORT=3999 NO_OPEN=1 node server.js
-curl -s http://localhost:3999/api/health
+# Pruebas manuales: base temporal, sin navegador
+INMOCITAS_DATA_DIR=/tmp/visitas-test PORT=3999 NO_OPEN=1 node server.js
+INMOCITAS_DATA_DIR=/tmp/visitas-test AGENT_ENABLED=1 PORT=3999 NO_OPEN=1 node server.js
+INMOCITAS_DATA_DIR=/tmp/visitas-test AUTH_PASSWORD=prueba PORT=3999 NO_OPEN=1 node server.js
 
-npm test                    # node:test + supertest, base temporal y correo simulado
-npm run lint                # ESLint + prettier --check (lo mismo que corre CI)
-npm run format              # aplica Prettier + eslint --fix
+npm test                     # 77 pruebas, modelo y correo simulados
+npm run lint
+npm run format
+ollama serve                 # en otra terminal, para el asistente
+npm run eval:agent           # evaluación con el modelo real
 ```
 
-Si el entorno no tiene red, `npm install` puede fallar: los tests y el lint
-funcionan sin red una vez instaladas las dependencias.
+Variables: ver `.env.example`.
 
 ---
 
 ## 5. Arquitectura
 
 ```
-server.js            app.listen(), scheduler.start() y abre navegador (salvo NO_OPEN=1)
-src/app.js           Express sin listen: estáticos /public, API /api/*, JSON inválido → 400, fallback SPA
-src/db.js            Abre SQLite (carpeta data/ o INMOCITAS_DATA_DIR), crea esquema, settings por defecto y semilla demo (solo si la tabla está vacía)
-src/validation.js    validateAppointment(body, {partial}) → { ok, errors, values } y badRequest(res, errors)
-src/mailer.js        getSettings(), sendMail(), plantillas HTML, .ics, notifyNewAppointment,
-                     sendClientConfirmation, sendReminder, sendCallAlert, verify
-src/scheduler.js     tick() cada minuto: ventanas 24h/2h/30min (±6 min) y alerta de llamada a 26h
-src/routes/*.js      appointments (CRUD + complete/contacted), settings (+ prueba SMTP), backup (export/import JSON)
-public/index.html    Shell de la SPA (sidebar, topbar, modales)
-public/js/api.js     Cliente REST (+ modo demo sin backend). Define el global API
-public/js/ui.js      Toasts, modales, tema, formato. Define el global UI
-public/js/app.js     Vistas y lógica (dashboard, calendario, citas, clientes, recordatorios, config)
-tests/               *.test.js con node:test; helpers.js crea la base temporal (requerirlo primero)
-docs/capturas/       Capturas del README (solo datos demo)
-.github/workflows/   ci.yml: npm ci, lint y tests en Node 20/22/24
+server.js               lee .env, app.listen(), scheduler.start(), abre navegador (salvo NO_OPEN=1)
+src/app.js              Express: estáticos, /api/auth, requireAuth, rutas, JSON inválido → 400
+src/auth.js             AUTH_PASSWORD → cookie httpOnly firmada (HMAC), límite de intentos
+src/db.js               esquema, migración business_name, tabla agent_logs, settings, semilla demo
+src/validation.js       validateAppointment(body, {partial}) → { ok, errors, values }
+src/services/appointments.js   list/get/create/update/remove/complete/setContacted/findClients
+src/mailer.js           sendMail (nunca lanza), notifyCreated, sendReminder, sendCallAlert, .ics, escapeHtml
+src/scheduler.js        tick(): ventanas 24h/2h/30min (±6 min) y alerta de llamada a 26h
+src/agent/config.js     variables AGENT_* (apagado por defecto)
+src/agent/llm.js        createLlm(): Ollama /api/chat o /chat/completions; ping()
+src/agent/dates.js      tabla de fechas para el prompt; human() → "lunes 30 de noviembre, 3:00 p. m."
+src/agent/tools.js      definiciones; READ (se ejecutan); WRITE (preparan acción); resolveVisit()
+src/agent/index.js      chat(): bucle, guardrails, acciones pendientes, agent_logs; confirm/cancel
+src/routes/             appointments, settings, backup, agent
+public/                 index.html, login.html, js/api.js (API, modo demo), js/ui.js, js/app.js, css/styles.css
+tests/                  *.test.js (npm test) y agent.eval.js (modelo real)
 ```
 
 ### Modelo de datos
 
-`appointments`: `id, client_name*, phone, email, address, date* (YYYY-MM-DD),
-time* (HH:MM 24h), notes, status (pendiente|confirmada|completada|cancelada),
-contacted (0/1), reminder_24, reminder_2, reminder_30, call_alert (banderas 0/1
-para no repetir envíos), created_at, updated_at`.
+`appointments`: `id, client_name (contacto), business_name (negocio), phone, email,
+address, date (YYYY-MM-DD), time (HH:MM 24h), notes, status
+(pendiente|confirmada|completada|cancelada), contacted, reminder_24, reminder_2,
+reminder_30, call_alert, created_at, updated_at`. Obligatorios: fecha, hora y
+**negocio o contacto**.
 
-`settings` (clave/valor): `advisor_name, advisor_email, smtp_user, smtp_pass,
-notify_on_create, reminders_enabled`.
+`settings`: `advisor_name, advisor_email (correo del negocio, recibe avisos),
+advisor_phone, smtp_user, smtp_pass, notify_on_create, reminders_enabled`.
 
-Fechas y horas se guardan como **texto en hora local**; el scheduler compara con
-`new Date(\`${date}T${time}:00\`)`. No mezclar UTC sin migrar todo.
+`agent_logs`: un registro por turno del asistente (mensaje, respuesta, herramientas
+en JSON, acción propuesta, tokens, duración, error).
+
+Fechas y horas en **texto, hora local** del servidor (en un hosting: `TZ`).
 
 ### API
 
-| Método         | Ruta                              | Uso                             |
-| -------------- | --------------------------------- | ------------------------------- |
-| GET            | `/api/health`                     | Salud                           |
-| GET/POST       | `/api/appointments`               | Listar / crear (+ notificación) |
-| GET/PUT/DELETE | `/api/appointments/:id`           | Consultar / editar / eliminar   |
-| PATCH          | `/api/appointments/:id/complete`  | Completar                       |
-| PATCH          | `/api/appointments/:id/contacted` | Marcar contactado               |
-| GET/PUT        | `/api/settings`                   | Leer / guardar config           |
-| POST           | `/api/settings/test`              | Correo de prueba                |
-| GET            | `/api/backup/export`              | Exportar JSON                   |
-| POST           | `/api/backup/import`              | Importar (reemplazar o agregar) |
-
-Errores de validación: `400 { error: "mensaje legible", errors: { campo: "mensaje" } }`.
-La UI muestra `error` en un toast. Reglas completas en el README.
+Ver tabla en el README. Errores de validación:
+`400 { error, errors: { campo: mensaje } }`. Con `AUTH_PASSWORD`, todo salvo
+`/api/health` y `/api/auth/*` responde `401` sin sesión.
 
 ---
 
 ## 6. Reglas de trabajo
 
-- **Leer antes de editar** y cambios mínimos: no reescribir archivos completos si
-  basta con editar una función.
-- **No inventar archivos ni endpoints** en el README: si cambias la estructura,
-  actualiza README y esta guía en el mismo cambio.
-- **Validar siempre con `src/validation.js`** cualquier dato de cita que entre por
-  la API o por el agente de IA: nunca insertar `req.body` directo.
-- **SQL siempre con parámetros** (`db.prepare(...).run(?)`). La única
-  interpolación permitida es el nombre de columna en `scheduler.js`, que viene de
-  la lista fija `WINDOWS`.
-- `mailer.sendMail` nunca debe lanzar: devuelve `{ ok, message }`. Mantener ese
-  contrato en funciones nuevas de correo.
-- Las banderas `reminder_*` y `call_alert` evitan envíos duplicados: si cambia la
-  fecha u hora de una cita, **reiniciarlas a 0** (hoy lo hace `PUT`; el futuro
-  servicio de citas debe conservarlo; hay tests que lo verifican).
-- Nada de credenciales en código, logs ni commits. `smtp_pass` vive solo en la
-  base local; `GET /api/settings` lo devuelve como `********` y `PUT` ignora ese
-  valor: mantener ese comportamiento.
-- Todo cambio de lógica va con su test en `tests/`. Los tests requieren
-  `tests/helpers.js` antes que cualquier módulo de `src/` y simulan el mailer
-  con `mock.method(mailer, 'sendReminder', …)`.
-- UI en español de Colombia, formato 12 h en textos al usuario, 24 h en datos.
-- Commits en español con prefijo convencional (`feat:`, `fix:`, `test:`,
-  `refactor:`, `chore:`, `docs:`, `style:`, `ci:`), un tema por commit.
-- Antes de decir "listo": `npm test` y `npm run lint` en verde, levantar el
-  servidor con base temporal, probar con `curl` y, si hay cambios de UI,
-  revisarla en el navegador. Si no puedes abrir un navegador, dilo explícitamente.
-- Al terminar una tarea: marcar `[x]` en §7 y actualizar §0 (estado y siguiente tarea).
+- **Leer antes de editar** y cambios mínimos.
+- Si cambias estructura o endpoints, actualiza README y esta guía en el mismo cambio.
+- **Validar siempre con `src/validation.js`** (o a través del servicio) todo dato de
+  visita que entre por la API o por el agente.
+- **SQL siempre con parámetros**. La única interpolación permitida es el nombre de
+  columna en `scheduler.js` (lista fija `WINDOWS`).
+- `mailer.sendMail` nunca lanza. Todo dato del usuario que vaya a HTML de correo pasa
+  por `escapeHtml` (la función `row` ya lo hace).
+- Reprogramar (cambiar fecha u hora) **reinicia** `reminder_*` y `call_alert`.
+- Nada de credenciales en código, logs ni commits. `smtp_pass` se devuelve como
+  `********` y `PUT` ignora ese valor.
+- **Asistente**: el modelo nunca escribe SQL ni ejecuta escrituras. Las escrituras
+  solo se preparan y el usuario las confirma (`/actions/:id/confirm`). Los guardrails
+  van en el servidor: resolver la visita por nombre, rechazar fechas no mencionadas,
+  ignorar filtros arrastrados, límite de rondas. Cambios al prompt o herramientas →
+  `npm run eval:agent` (y agregar el caso que falló).
+- Todo cambio de lógica va con su test. Los tests simulan el mailer y el modelo.
+- UI en español de Colombia, 12 h para el usuario y 24 h en datos. Revisar la vista
+  de celular (390 px) en cambios de interfaz.
+- Commits en español con prefijo convencional, un tema por commit.
+- Antes de decir “listo”: `npm test` y `npm run lint` en verde, servidor con base
+  temporal, `curl` y revisión en navegador. Si no puedes abrir un navegador, dilo.
+- Al terminar una tarea: actualizar §0 y §7.
 
 ---
 
-## 7. Roadmap (en orden sugerido)
+## 7. Roadmap
 
-### Fase 0 — Base sana ✅
+### Hecho ✅
 
-- [x] Verificar que todo arranca (puerto 3999, sin tocar la base real).
-- [x] `git init` + `.gitignore` revisado + primer commit + subir a GitHub con README y capturas.
-- [x] Reiniciar banderas de recordatorio al reprogramar una cita.
-- [x] Validación de entrada en la API (`src/validation.js`).
+- Fase 0: git, bug de banderas al reprogramar, validación de la API.
+- Fase 1: tests, ESLint + Prettier, CI, app separada de `listen`.
+- Fase 1.5: dependencias sin vulnerabilidades, capa de servicio.
+- Visitas comerciales: campo negocio, textos, correos, vista de celular.
+- Fase 2 (agente): tool calling con Ollama, endpoint y panel de chat, confirmación
+  antes de cambios, límites, `agent_logs` con tokens, evaluación 19/19, README.
+- Inicio de sesión para publicar.
 
-### Fase 1 — Calidad ✅ (integrada en `main`)
+### Siguiente
 
-- [x] Tests con `node:test` + `supertest`: CRUD de citas y `scheduler.tick()` con reloj simulado.
-- [x] ESLint + Prettier y script `npm run lint`.
-- [x] GitHub Actions: instalar, lint y tests en cada push.
-- [x] Separar `app` de `listen` para poder testear.
-
-### Fase 1.5 — Mantenimiento
-
-- [x] Actualizar dependencias vulnerables (Tarea 2 de §0).
-- [x] Capa de datos `src/services/appointments.js` (Tarea 3 de §0).
-
-### Fase 2 — Agente de IA (objetivo de portafolio)
-
-Meta: poder responder con verdad "sí, puse en producción un agente con LLM y
-tool calling" en postulaciones.
-
-- [ ] Módulo `src/agent/` con un LLM local (Ollama) y **tool calling** sobre
-      funciones propias: `listar_citas`, `crear_cita`, `reprogramar_cita`,
-      `marcar_contactado`, `buscar_cliente`. Las herramientas llaman a
-      `src/services/appointments.js`, nunca SQL generado por el modelo.
-- [ ] Endpoint `POST /api/agent/chat` + panel de chat en la UI
-      ("agenda a Laura el viernes a las 3").
-- [ ] Guardrails: confirmar antes de crear/borrar, validar fechas, límite de
-      herramientas por turno, registro de cada llamada (tabla `agent_logs`) con
-      tokens y costo estimado.
-- [ ] Evaluaciones: set de 15–20 frases de prueba con resultado esperado
-      (`tests/agent.eval.js`) y métrica de aciertos. El cliente del LLM debe
-      poder simularse para que `npm test` y CI no llamen a la API real.
-- [ ] Canal externo opcional: WhatsApp (Twilio sandbox o WhatsApp Cloud API) o
-      correo entrante, para que el cliente confirme o reprograme su cita.
-- [ ] Documentar en el README: arquitectura del agente, qué falló primero en las
-      pruebas y cómo se resolvió.
-
-### Fase 3 — SaaS
-
-- [ ] Autenticación (varios asesores) y `advisor_id` en las tablas.
-- [ ] Migrar a PostgreSQL con migraciones versionadas.
-- [ ] Despliegue (Railway o Render) con variables de entorno y backups.
-- [ ] Recordatorios por WhatsApp además de correo.
-- [ ] Planes de suscripción (después de tener usuarios reales).
+- [ ] Unir `feat/visitas-comerciales` a `main` (con aprobación).
+- [ ] Despliegue gratuito con disco persistente, siempre encendido y `TZ` (ver §0).
+- [ ] Respaldo automático de la base en el hosting (exportar JSON periódico o copia del archivo).
+- [ ] Canal externo opcional: WhatsApp para que el cliente confirme la visita.
+- [ ] Varios asesores (usuarios) si la empresa crece; luego PostgreSQL.
 
 ---
 
 ## 8. Cómo arrancar en un chat nuevo
 
-Pega esto al iniciar (sirve igual en Codex o en Claude Code):
-
 > Lee AGENTS.md completo, sobre todo §0. Verifica el estado con `git status`,
-> `npm test` y `npm run lint`. Luego sigue con la siguiente tarea pendiente de
-> §0 y dime qué encontraste antes de unir nada a `main`.
+> `npm test` y `npm run lint`. Luego sigue con la siguiente tarea pendiente de §0
+> y dime qué encontraste antes de unir nada a `main`.
