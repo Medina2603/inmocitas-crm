@@ -18,6 +18,11 @@ Idioma del proyecto: **español** (UI, comentarios, commits, mensajes al usuario
   ESLint + Prettier, GitHub Actions). **CI en verde en Node 20, 22 y 24.**
 - Antes de cualquier tarea nueva: `git status`, `git branch -a`, `npm test`,
   `npm run lint`. Todo debe estar en verde.
+- Verificación local del 25-nov-2026 en `650684a`: árbol limpio al iniciar,
+  42 pruebas aprobadas y lint en verde. `main` era ancestro de
+  `feat/fase-1-calidad`, por lo que la integración local admitía avance rápido.
+  La Tarea 1 queda pendiente de aprobación. Antes de integrar, confirmar el
+  estado remoto y volver a comprobar si el avance rápido sigue siendo posible.
 
 ### Tareas pendientes, en orden
 
@@ -28,21 +33,10 @@ git checkout main && git merge --ff-only feat/fase-1-calidad && git push
 git branch -d feat/fase-1-calidad && git push origin --delete feat/fase-1-calidad
 ```
 
-**Tarea 2 — Actualizar dependencias vulnerables** (rama `chore/actualizar-dependencias`).
-`npm audit` reporta problemas en dependencias de producción:
-
-| Paquete                                         | Actual | Problema                  | Arreglo                                                                                                                                                     |
-| ----------------------------------------------- | ------ | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `express` (→ `body-parser`, `qs`, `proxy-addr`) | 4.22.2 | crítica / alta / moderada | `npm audit fix` (sin cambios de versión mayor; Express 4 sigue)                                                                                             |
-| `nodemailer`                                    | 6.10.1 | alta                      | subir a la última mayor (10.x). Revisar el changelog: `createTransport({ service: 'gmail', auth })`, `icalEvent` y `attachments` se usan en `src/mailer.js` |
-| `node-cron` (→ `uuid`)                          | 3.0.3  | moderada                  | subir a 4.x. Revisar el changelog: `src/scheduler.js` solo usa `cron.schedule('* * * * *', fn)`                                                             |
-
-Pasos: un commit por paquete, `npm test` + `npm run lint` después de cada uno,
-`npm audit --omit=dev` al final (objetivo: 0 vulnerabilidades en producción).
-Verificar a mano que el servidor arranca y que el scheduler imprime
-"Programador de recordatorios activo". Para probar un correo real **sin** usar
-Gmail, usar Ethereal (`nodemailer.createTestAccount()`) en un script aparte,
-nunca credenciales reales. No tocar Express 5 en esta tarea.
+**Tarea 2 — Actualizar dependencias vulnerables** ✅ Completada en
+`chore/actualizar-dependencias` (basada en `feat/fase-1-calidad`). Express 4.22.3,
+Nodemailer 10.6.1 y node-cron 4.6.0. La app requiere Node.js 20 o superior.
+`npm audit --omit=dev` reportó 0 vulnerabilidades.
 
 **Tarea 3 — Capa de datos antes del agente** (rama `refactor/capa-de-datos`).
 Hoy el SQL de citas vive dentro de `src/routes/appointments.js`. El agente de la
@@ -74,6 +68,8 @@ escribirlo de memoria). La API key va en variable de entorno
   el archivo `-shm` al abrirla. Todo se prueba con `INMOCITAS_DATA_DIR`.
 - Los tests corren cada archivo en su propio proceso; `tests/helpers.js` debe
   requerirse **antes** que cualquier módulo de `src/` (fija la base temporal).
+- Si `npm test` falla con `listen EPERM` en `127.0.0.1` dentro del sandbox de
+  Codex, repetir con permiso para que Supertest pueda abrir un puerto local.
 - El filtro SQL del scheduler usa la fecha real de SQLite (`date('now')`), por
   eso los tests del scheduler crean citas en el futuro real y simulan solo el
   reloj de JS (`mock.timers`). Mantener ese enfoque.
@@ -115,7 +111,7 @@ entrevista (código limpio, README al día, capturas, demo funcionando, CI en ve
 
 | Capa          | Tecnología                                                                                               |
 | ------------- | -------------------------------------------------------------------------------------------------------- |
-| Backend       | Node.js ≥ 18 para usar la app, ≥ 20 para tests/lint. Express 4 (CommonJS, `require`)                     |
+| Backend       | Node.js ≥ 20. Express 4 (CommonJS, `require`)                                                            |
 | Base de datos | SQLite vía `better-sqlite3` (síncrono), modo WAL                                                         |
 | Correo        | Nodemailer + Gmail SMTP (contraseña de aplicación)                                                       |
 | Tareas        | `node-cron`, cada minuto                                                                                 |
@@ -250,7 +246,7 @@ La UI muestra `error` en un toast. Reglas completas en el README.
 
 ### Fase 1.5 — Mantenimiento
 
-- [ ] Actualizar dependencias vulnerables (Tarea 2 de §0).
+- [x] Actualizar dependencias vulnerables (Tarea 2 de §0).
 - [ ] Capa de datos `src/services/appointments.js` (Tarea 3 de §0).
 
 ### Fase 2 — Agente de IA (objetivo de portafolio)
