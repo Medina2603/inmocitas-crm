@@ -1,5 +1,5 @@
 /* ===========================================================================
-   InmoCitas CRM — Sistema de diseño
+   Visitas CRM — Sistema de diseño
    Minimalista y profesional (inspirado en Notion · Linear · Calendly · HubSpot)
    Tailwind cubre el layout; aquí viven los tokens, superficies y componentes.
    =========================================================================== */
@@ -1031,13 +1031,87 @@ table.data tr:hover .row-actions {
 }
 @media (max-width: 560px) {
   .grid-stats {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
   }
   .content {
     padding: 18px 16px 60px;
   }
   .topbar {
     padding: 14px 16px;
+  }
+}
+
+/* Celular: sin desbordes horizontales, formularios en una columna, tabla como tarjetas */
+.grid > *,
+.grid-2 > * {
+  min-width: 0;
+}
+@media (hover: none) {
+  /* En pantallas táctiles no hay hover: las acciones de cada fila siempre visibles */
+  .row-actions {
+    opacity: 1;
+  }
+}
+@media (max-width: 640px) {
+  .modal .grid,
+  #view .grid[style*='1fr 1fr'] {
+    grid-template-columns: 1fr !important;
+  }
+  .overlay {
+    padding: 10px;
+  }
+  .modal-head,
+  .modal-body,
+  .modal-foot {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  table.data {
+    min-width: 0;
+  }
+  table.data thead {
+    display: none;
+  }
+  table.data tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  table.data tbody tr:last-child {
+    border-bottom: none;
+  }
+  table.data td {
+    display: block;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  table.data td:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  table.data td:nth-child(5) {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  table.data td:nth-child(2),
+  table.data td:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+  table.data td:nth-child(4) {
+    grid-column: 1;
+  }
+  table.data td:nth-child(6) {
+    grid-column: 2;
+    align-self: end;
+  }
+  table.data td:nth-child(3) .cell-sub {
+    max-width: none !important;
+    white-space: normal !important;
   }
 }
 

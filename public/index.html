@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>InmoCitas CRM · Agenda inmobiliaria</title>
-    <meta name="description" content="CRM local para gestión de citas inmobiliarias." />
+    <title>Visitas CRM · Agenda de visitas comerciales</title>
+    <meta name="description" content="CRM para agendar y seguir visitas comerciales a negocios." />
 
     <!-- Tailwind CSS (CDN, sin build) -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -49,8 +49,8 @@
             </svg>
           </div>
           <div>
-            <div class="brand-name">InmoCitas</div>
-            <div class="brand-sub">Agenda inmobiliaria</div>
+            <div class="brand-name">Visitas CRM</div>
+            <div class="brand-sub">Visitas comerciales</div>
           </div>
         </div>
 
@@ -105,7 +105,7 @@
               <circle cx="3.5" cy="12" r="1" />
               <circle cx="3.5" cy="18" r="1" />
             </svg>
-            Citas
+            Visitas
             <span class="nav-badge" id="nav-count-citas">0</span>
           </button>
           <button class="nav-item" data-view="clients">
@@ -268,7 +268,7 @@
               <line x1="12" y1="5" x2="12" y2="19" />
               <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
-            Nueva cita
+            Nueva visita
           </button>
         </header>
 
@@ -281,8 +281,8 @@
       <div class="modal" role="dialog" aria-modal="true">
         <div class="modal-head">
           <div>
-            <div class="modal-title" id="formTitle">Nueva cita</div>
-            <div class="page-sub">Completa los datos de la reunión</div>
+            <div class="modal-title" id="formTitle">Nueva visita</div>
+            <div class="page-sub">Completa los datos de la visita</div>
           </div>
           <button class="icon-btn" data-close style="width: 34px; height: 34px">
             <svg
@@ -304,20 +304,35 @@
             <input type="hidden" id="f-id" />
             <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 15px">
               <div class="field">
-                <label>Cliente *</label
+                <label>Negocio</label
+                ><input
+                  class="input"
+                  id="f-business_name"
+                  placeholder="Ej. Ferretería El Tornillo"
+                />
+              </div>
+              <div class="field">
+                <label>Persona de contacto *</label
                 ><input class="input" id="f-client_name" required placeholder="Nombre completo" />
               </div>
+            </div>
+            <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 15px">
               <div class="field">
                 <label>Teléfono</label
                 ><input class="input" id="f-phone" placeholder="+57 300 000 0000" />
               </div>
+              <div class="field">
+                <label>Correo</label
+                ><input
+                  class="input"
+                  id="f-email"
+                  type="email"
+                  placeholder="contacto@negocio.com"
+                />
+              </div>
             </div>
             <div class="field">
-              <label>Correo</label
-              ><input class="input" id="f-email" type="email" placeholder="cliente@correo.com" />
-            </div>
-            <div class="field">
-              <label>Dirección de la propiedad</label
+              <label>Dirección del negocio</label
               ><input class="input" id="f-address" placeholder="Calle, número, ciudad" />
             </div>
             <div class="grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 15px">
@@ -364,7 +379,7 @@
         </div>
         <div class="modal-foot">
           <button class="btn btn-ghost" data-close>Cancelar</button>
-          <button class="btn btn-primary" id="saveBtn">Guardar cita</button>
+          <button class="btn btn-primary" id="saveBtn">Guardar visita</button>
         </div>
       </div>
     </div>
@@ -373,7 +388,7 @@
     <div class="overlay" id="detailOverlay">
       <div class="modal" role="dialog" aria-modal="true" style="max-width: 480px">
         <div class="modal-head">
-          <div class="modal-title" id="detailTitle">Detalle de la cita</div>
+          <div class="modal-title" id="detailTitle">Detalle de la visita</div>
           <button class="icon-btn" data-close style="width: 34px; height: 34px">
             <svg
               width="16"
@@ -425,7 +440,7 @@
               />
             </svg>
           </div>
-          <div style="font-size: 17px; font-weight: 700" id="confirmTitle">¿Eliminar cita?</div>
+          <div style="font-size: 17px; font-weight: 700" id="confirmTitle">¿Eliminar visita?</div>
           <p class="muted" style="font-size: 14px; margin-top: 8px" id="confirmMsg">
             Esta acción no se puede deshacer.
           </p>
