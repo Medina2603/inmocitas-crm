@@ -1,0 +1,124 @@
+# InmoCitas CRM 🏠
+
+CRM **100 % local** para que un asesor inmobiliario gestione sus citas con clientes,
+reciba **recordatorios automáticos por correo** y mantenga un **historial permanente**.
+
+Sin servidores externos. Sin base de datos en la nube. Todo vive en tu computador en un
+archivo SQLite. Los datos **no se borran al cerrar**: solo tú eliminas citas.
+
+![stack](https://img.shields.io/badge/Node.js-Express-1c2b4a) ![db](https://img.shields.io/badge/SQLite-local-16a34a) ![ui](https://img.shields.io/badge/UI-Tailwind%20CSS-2f6df6)
+
+---
+
+## ✨ Qué incluye
+
+- **Dashboard** con saludo, fecha, tarjetas resumen (hoy, próximas, pendientes, completadas).
+- **Calendario** visual con vistas **día / semana / mes** y citas con color por estado.
+- **Lista de citas** con buscador, filtros por estado y acciones rápidas.
+- **Crear / editar / eliminar / completar** citas y marcar el cliente como contactado.
+- **Recordatorios automáticos por correo**: 24 h, 2 h y 30 min antes, más alerta de
+  *“llamar al cliente”* si no se marcó como contactado.
+- **Configuración de Gmail SMTP** guardada localmente.
+- **Respaldo y restauración** (exportar / importar JSON).
+- **Modo claro y oscuro**, diseño responsive tipo SaaS profesional.
+
+---
+
+## 🚀 Instalación y uso
+
+### Requisito único
+[Node.js 18 o superior](https://nodejs.org) instalado.
+
+### Opción A — Doble clic (lo más fácil)
+- **Windows:** doble clic en **`start.bat`**
+- **macOS / Linux:** doble clic en **`start.sh`** (o en terminal: `./start.sh`)
+
+La primera vez instala dependencias automáticamente, crea la base de datos, arranca el
+servidor y **abre el navegador** en `http://localhost:3000`.
+
+### Opción B — Con un comando
+```bash
+npm install      # solo la primera vez
+npm start
+```
+
+Para detener: cierra la ventana de la terminal (o `Ctrl + C`).
+
+---
+
+## 📧 Configurar el correo (Gmail)
+
+Los recordatorios usan tu cuenta de Gmail mediante una **contraseña de aplicación**
+(no tu contraseña normal):
+
+1. Activa la verificación en dos pasos en tu cuenta de Google.
+2. Entra a **https://myaccount.google.com/apppasswords** y genera una contraseña de 16 caracteres.
+3. En la app: **Configuración → Correo (Gmail SMTP)**, ingresa tu correo y esa contraseña.
+4. Pulsa **Enviar correo de prueba** para verificar.
+
+> Si no configuras el correo, la app funciona igual: solo no se envían los avisos.
+
+---
+
+## 💾 Datos y respaldos
+
+- La base de datos vive en **`data/inmocitas.db`**. Es un archivo: puedes copiarlo para respaldar.
+- Desde **Configuración → Respaldo** puedes **Exportar** (descarga un `.json`) e **Importar**.
+- Al importar puedes **reemplazar** todo o **agregar** a lo existente.
+
+---
+
+## 🗂️ Estructura del proyecto
+
+```
+real-estate-crm/
+├── server.js              # Servidor Express: API + sirve el frontend
+├── start.bat / start.sh   # Lanzadores de doble clic
+├── package.json
+├── README.md
+├── data/                  # Base de datos SQLite (se crea sola)
+│   └── inmocitas.db
+├── src/
+│   ├── db.js              # SQLite: esquema + semilla inicial
+│   ├── mailer.js          # Nodemailer + Gmail SMTP
+│   ├── scheduler.js       # Recordatorios automáticos (node-cron)
+│   └── routes/
+│       ├── appointments.js  # CRUD de citas
+│       ├── settings.js      # Configuración y prueba de correo
+│       └── backup.js        # Exportar / importar
+└── public/                # Frontend (HTML + CSS + JS + Tailwind)
+    ├── index.html
+    ├── css/styles.css     # Sistema de diseño (tokens, componentes)
+    └── js/
+        ├── api.js         # Cliente REST (+ modo demo sin backend)
+        ├── ui.js          # Toasts, modales, tema, formato
+        └── app.js         # Vistas y lógica de la SPA
+```
+
+---
+
+## 🔌 API REST (referencia rápida)
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/appointments` | Listar citas |
+| POST | `/api/appointments` | Crear cita (+ notificación) |
+| PUT | `/api/appointments/:id` | Editar cita |
+| PATCH | `/api/appointments/:id/complete` | Completar |
+| PATCH | `/api/appointments/:id/contacted` | Marcar contactado |
+| DELETE | `/api/appointments/:id` | Eliminar |
+| GET / PUT | `/api/settings` | Leer / guardar configuración |
+| POST | `/api/settings/test` | Enviar correo de prueba |
+| GET | `/api/backup/export` | Descargar respaldo |
+| POST | `/api/backup/import` | Restaurar respaldo |
+
+---
+
+## 🛠️ Tecnologías
+
+Frontend: HTML5 · CSS3 · JavaScript puro · Tailwind CSS ·
+Backend: Node.js · Express · Base de datos: SQLite (better-sqlite3) ·
+Correos: Nodemailer + Gmail SMTP · Tareas: node-cron.
+
+## 📄 Licencia
+MIT — úsalo y modifícalo libremente.

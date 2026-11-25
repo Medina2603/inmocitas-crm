@@ -1,0 +1,19 @@
+{
+  "name": "inmocitas-crm",
+  "version": "1.0.0",
+  "description": "CRM local para gestión de citas inmobiliarias. 100% local con SQLite, recordatorios por correo y dashboard premium.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": ["inmobiliaria", "crm", "citas", "sqlite", "local", "nodemailer"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "express": "^4.19.2",
+    "node-cron": "^3.0.3",
+    "nodemailer": "^6.9.14"
+  }
+}

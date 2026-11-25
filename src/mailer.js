@@ -1,0 +1,339 @@
+/**
+ * mailer.js
+ * ---------------------------------------------------------------------------
+ * Envío de correos con Nodemailer usando Gmail SMTP.
+ * La configuración (usuario, contraseña de aplicación, correo del asesor)
+ * se guarda localmente en la tabla `settings` y se lee en cada envío, de modo
+ * que el usuario puede cambiarla desde la pantalla de Configuración.
+ * ---------------------------------------------------------------------------
+ */
+const nodemailer = require('nodemailer');
+const db = require('./db');
+
+function getSettings() {
+  const rows = db.prepare('SELECT key, value FROM settings').all();
+  return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+}
+
+/** Crea un transporter de Gmail con las credenciales guardadas. */
+function buildTransport(settings) {
+  if (!settings.smtp_user || !settings.smtp_pass) {
+    throw new Error(
+      'SMTP no configurado. Ve a Configuración y agrega el correo Gmail y la contraseña de aplicación.'
+    );
+  }
+  return nodemailer.createTransport({
+    service: 'gmail',
+    auth: { user: settings.smtp_user, pass: settings.smtp_pass },
+  });
+}
+
+/**
+ * Envío genérico. Devuelve { ok, message }. Nunca lanza: tolera fallos.
+ * `icalEvent` (opcional) usa el soporte nativo de Nodemailer para adjuntar
+ * un evento .ics (Gmail lo muestra como tarjeta "Añadir al calendario").
+ * `attachments` (opcional) adjunta el .ics como archivo normal en vez de
+ * usar `icalEvent`: Gmail trata los `icalEvent` con METHOD:REQUEST enviados
+ * desde una cuenta personal (no desde Calendar real) como posible invitación
+ * spam y los manda a la carpeta de Spam del destinatario con frecuencia.
+ * Como archivo adjunto normal se entrega con normalidad y igual se puede
+ * abrir para agregarlo al calendario.
+ */
+/** Versión de texto plano derivada del HTML (reduce el puntaje de spam de correos solo-HTML). */
+function htmlToText(html) {
+  return String(html)
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|tr|table)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+async function sendMail({ to, subject, html, icalEvent, attachments }) {
+  const s = getSettings();
+  try {
+    const transporter = buildTransport(s);
+    const mailOptions = {
+      from: `"InmoCitas CRM" <${s.smtp_user}>`,
+      to,
+      subject,
+      html,
+      text: htmlToText(html),
+    };
+    if (icalEvent) mailOptions.icalEvent = icalEvent;
+    if (attachments) mailOptions.attachments = attachments;
+    await transporter.sendMail(mailOptions);
+    return { ok: true, message: 'Correo enviado.' };
+  } catch (err) {
+    console.warn('  ⚠ No se pudo enviar correo:', err.message);
+    return { ok: false, message: err.message };
+  }
+}
+
+/* ------------------------------ EVENTO .ICS ------------------------------- */
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/** Escapa texto para valores de propiedades .ics (RFC 5545 §3.3.11). */
+function icsEscape(str) {
+  return String(str ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n');
+}
+
+/** Pliega líneas largas a 75 octetos con continuación indentada (RFC 5545 §3.1). */
+function foldLine(line) {
+  if (line.length <= 75) return line;
+  let out = line.slice(0, 75);
+  let rest = line.slice(75);
+  while (rest.length > 0) {
+    out += '\r\n ' + rest.slice(0, 74);
+    rest = rest.slice(74);
+  }
+  return out;
+}
+
+/** Suma minutos a una fecha/hora local 'YYYY-MM-DD' + 'HH:MM' sin depender del TZ del servidor. */
+function addMinutesToLocal(dateStr, timeStr, minutesToAdd) {
+  const [y, mo, d] = dateStr.split('-').map(Number);
+  const [h, mi] = timeStr.split(':').map(Number);
+  const base = new Date(Date.UTC(y, mo - 1, d, h, mi));
+  base.setUTCMinutes(base.getUTCMinutes() + minutesToAdd);
+  return {
+    y: base.getUTCFullYear(),
+    mo: base.getUTCMonth() + 1,
+    d: base.getUTCDate(),
+    h: base.getUTCHours(),
+    mi: base.getUTCMinutes(),
+  };
+}
+
+function fmtLocal(parts) {
+  return `${parts.y}${pad2(parts.mo)}${pad2(parts.d)}T${pad2(parts.h)}${pad2(parts.mi)}00`;
+}
+
+function fmtUTC(date) {
+  return `${date.getUTCFullYear()}${pad2(date.getUTCMonth() + 1)}${pad2(date.getUTCDate())}T${pad2(
+    date.getUTCHours()
+  )}${pad2(date.getUTCMinutes())}${pad2(date.getUTCSeconds())}Z`;
+}
+
+/**
+ * Arma un evento iCalendar (RFC 5545) para la cita, en hora local de
+ * America/Bogota (UTC-5 fijo, sin horario de verano). Duración por defecto: 1h.
+ */
+function buildICS(appointment, settings) {
+  const advisorName = settings.advisor_name || 'Asesor Inmobiliario';
+  const advisorEmail = settings.advisor_email || settings.smtp_user || '';
+
+  const startStr = fmtLocal(addMinutesToLocal(appointment.date, appointment.time, 0));
+  const endStr = fmtLocal(addMinutesToLocal(appointment.date, appointment.time, 60));
+  const dtstamp = fmtUTC(new Date());
+  const uid = `${appointment.id}@inmocitas`;
+
+  const descriptionLines = [];
+  if (appointment.notes) descriptionLines.push(appointment.notes);
+  if (appointment.phone) descriptionLines.push(`Teléfono del cliente: ${appointment.phone}`);
+  descriptionLines.push(`Asesor: ${advisorName}`);
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//InmoCitas CRM//ES',
+    'METHOD:REQUEST',
+    'CALSCALE:GREGORIAN',
+    'BEGIN:VTIMEZONE',
+    'TZID:America/Bogota',
+    'BEGIN:STANDARD',
+    'DTSTART:19930101T000000',
+    'TZOFFSETFROM:-0500',
+    'TZOFFSETTO:-0500',
+    'TZNAME:-05',
+    'END:STANDARD',
+    'END:VTIMEZONE',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${dtstamp}`,
+    `DTSTART;TZID=America/Bogota:${startStr}`,
+    `DTEND;TZID=America/Bogota:${endStr}`,
+    `SUMMARY:${icsEscape(`Cita inmobiliaria — ${appointment.client_name}`)}`,
+    `LOCATION:${icsEscape(appointment.address)}`,
+    `DESCRIPTION:${icsEscape(descriptionLines.join('\n'))}`,
+    `ORGANIZER;CN=${icsEscape(advisorName)}:mailto:${advisorEmail}`,
+  ];
+  if (appointment.email) {
+    lines.push(
+      `ATTENDEE;CN=${icsEscape(appointment.client_name)};ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:${appointment.email}`
+    );
+  }
+  lines.push('STATUS:CONFIRMED', 'SEQUENCE:0', 'END:VEVENT', 'END:VCALENDAR');
+
+  return lines.map(foldLine).join('\r\n') + '\r\n';
+}
+
+/* --------------------------- FECHAS EN ESPAÑOL ---------------------------- */
+/** 'YYYY-MM-DD' -> "jueves, 2 de julio de 2026" (sin depender del TZ del servidor). */
+function formatFechaLarga(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return new Intl.DateTimeFormat('es-CO', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
+/** 'HH:MM' (24h) -> "10:30 a. m." */
+function formatHora12(timeStr) {
+  const [h, mi] = timeStr.split(':').map(Number);
+  const date = new Date(Date.UTC(2000, 0, 1, h, mi));
+  return new Intl.DateTimeFormat('es-CO', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'UTC',
+  }).format(date);
+}
+
+/* ----------------------------- PLANTILLAS -------------------------------- */
+const brand = '#1c2b4a';
+
+function wrap(title, bodyHtml) {
+  return `
+  <div style="font-family:Inter,Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;
+              border:1px solid #eaecf2;border-radius:14px;overflow:hidden">
+    <div style="background:${brand};padding:20px 28px;color:#fff">
+      <div style="font-size:13px;letter-spacing:2px;text-transform:uppercase;opacity:.7">InmoCitas CRM</div>
+      <div style="font-size:20px;font-weight:700;margin-top:2px">${title}</div>
+    </div>
+    <div style="padding:24px 28px;color:#2b303b;font-size:15px;line-height:1.6">${bodyHtml}</div>
+    <div style="padding:14px 28px;background:#f7f8fb;color:#9aa1b1;font-size:12px">
+      Mensaje automático de tu agenda inmobiliaria local.
+    </div>
+  </div>`;
+}
+
+const row = (label, val) =>
+  `<tr><td style="padding:6px 0;color:#8b93a7;width:130px">${label}</td>
+       <td style="padding:6px 0;font-weight:600">${val || '—'}</td></tr>`;
+
+function appointmentTable(a) {
+  return `<table style="width:100%;border-collapse:collapse;margin-top:8px">
+    ${row('Cliente', a.client_name)}
+    ${row('Teléfono', a.phone)}
+    ${row('Correo', a.email)}
+    ${row('Propiedad', a.address)}
+    ${row('Fecha', a.date)}
+    ${row('Hora', a.time)}
+    ${row('Estado', a.status)}
+    ${a.notes ? row('Notas', a.notes) : ''}
+  </table>`;
+}
+
+/* ------------------------- CORREOS ESPECÍFICOS --------------------------- */
+function notifyNewAppointment(a) {
+  const s = getSettings();
+  const to = s.advisor_email || s.smtp_user;
+  if (!to) return Promise.resolve({ ok: false, message: 'Sin correo de asesor.' });
+  const ics = buildICS(a, s);
+  return sendMail({
+    to,
+    subject: `Nueva cita: ${a.client_name} — ${a.date} ${a.time}`,
+    html: wrap('Nueva cita agendada', `<p>Se registró una nueva cita en tu agenda:</p>${appointmentTable(a)}`),
+    // Adjunto normal (no icalEvent/METHOD:REQUEST): igual que en sendClientConfirmation,
+    // evita que Gmail clasifique el auto-envío como invitación sospechosa y lo mande a Spam.
+    attachments: [
+      { filename: 'cita.ics', content: ics, contentType: 'text/calendar; charset=utf-8; method=REQUEST' },
+    ],
+  });
+}
+
+/**
+ * Correo de confirmación al cliente, con el mismo evento .ics adjunto.
+ * Si la cita no tiene correo de cliente, no envía y devuelve { ok:false, skipped:true }.
+ * Nunca lanza: sendMail ya tolera fallos de SMTP internamente.
+ */
+function sendClientConfirmation(appointment, settings) {
+  if (!appointment.email) {
+    return Promise.resolve({ ok: false, skipped: true, message: 'El cliente no tiene correo registrado.' });
+  }
+  const s = settings || getSettings();
+  const advisorName = s.advisor_name || 'Asesor Inmobiliario';
+  const advisorPhone = s.advisor_phone || '';
+  const fechaLarga = formatFechaLarga(appointment.date);
+  const horaFmt = formatHora12(appointment.time);
+  const ics = buildICS(appointment, s);
+
+  const bodyHtml = `
+    <p>Hola <b>${appointment.client_name}</b>,</p>
+    <p>Tu cita ha sido confirmada. Aquí tienes los detalles:</p>
+    <table style="width:100%;border-collapse:collapse;margin-top:8px">
+      ${row('Fecha', fechaLarga)}
+      ${row('Hora', horaFmt)}
+      ${row('Propiedad', appointment.address)}
+      ${row('Asesor', advisorName)}
+      ${row('Teléfono del asesor', advisorPhone)}
+    </table>
+    <p style="margin-top:14px">Te esperamos puntual. Si necesitas reprogramar o tienes alguna
+    duda antes de la cita, no dudes en contactarnos.</p>`;
+
+  return sendMail({
+    to: appointment.email,
+    subject: `Confirmación de tu cita — ${fechaLarga} a las ${horaFmt}`,
+    html: wrap('Cita confirmada', bodyHtml),
+    // Adjunto normal (no icalEvent): evita que Gmail lo clasifique como
+    // invitación de calendario y lo mande a Spam del cliente.
+    attachments: [
+      { filename: 'cita.ics', content: ics, contentType: 'text/calendar; charset=utf-8; method=REQUEST' },
+    ],
+  });
+}
+
+function sendReminder(a, label) {
+  const s = getSettings();
+  const to = s.advisor_email || s.smtp_user;
+  if (!to) return Promise.resolve({ ok: false });
+  return sendMail({
+    to,
+    subject: `Recordatorio (${label}): ${a.client_name} — ${a.time}`,
+    html: wrap(`Recordatorio · ${label}`,
+      `<p>Tienes una cita próxima:</p>${appointmentTable(a)}`),
+  });
+}
+
+function sendCallAlert(a) {
+  const s = getSettings();
+  const to = s.advisor_email || s.smtp_user;
+  if (!to) return Promise.resolve({ ok: false });
+  return sendMail({
+    to,
+    subject: `Pendiente: llamar al cliente ${a.client_name}`,
+    html: wrap('Pendiente: llamar al cliente',
+      `<p>La cita con <b>${a.client_name}</b> está próxima y aún no marcaste el contacto como realizado.</p>
+       ${appointmentTable(a)}
+       <p style="margin-top:14px">Llama al cliente para confirmar antes de la reunión.</p>`),
+  });
+}
+
+async function verify() {
+  const s = getSettings();
+  const transporter = buildTransport(s);
+  await transporter.verify();
+  return true;
+}
+
+module.exports = {
+  sendMail,
+  notifyNewAppointment,
+  sendClientConfirmation,
+  sendReminder,
+  sendCallAlert,
+  buildICS,
+  verify,
+  getSettings,
+};
