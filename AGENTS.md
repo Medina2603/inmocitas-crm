@@ -17,7 +17,13 @@ Idioma del proyecto: **español** (UI, comentarios, commits, mensajes al usuario
   ESLint, Prettier y CI en Node 20, 22 y 24.
 - Antes de cualquier tarea nueva: `git status`, `git branch -a`, `npm test`
   y `npm run lint`.
-- El mantenimiento de dependencias y la capa de datos viven en ramas locales.
+- El mantenimiento vive en la rama local `chore/actualizar-dependencias` y la
+  capa de datos en `refactor/capa-de-datos`. La rama local
+  `docs/proveedor-agente-local` contiene ambos cambios y este traspaso.
+- Última verificación del código de mantenimiento y de la capa de datos:
+  45 pruebas aprobadas, lint en verde y 0 vulnerabilidades según
+  `npm audit --omit=dev`. La vista local de demostración se abrió en
+  `http://localhost:3999` con una base temporal y 7 citas de ejemplo.
 
 ### Tareas pendientes, en orden
 
@@ -25,7 +31,7 @@ Idioma del proyecto: **español** (UI, comentarios, commits, mensajes al usuario
 aprobación de Nicolás y publicada en `origin/main`.
 
 **Tarea 2 — Actualizar dependencias vulnerables** ✅ Completada en
-`chore/actualizar-dependencias` (basada en `feat/fase-1-calidad`). Express 4.22.3,
+`chore/actualizar-dependencias` (basada en la Fase 1). Express 4.22.3,
 Nodemailer 10.6.1 y node-cron 4.6.0. La app requiere Node.js 20 o superior.
 `npm audit --omit=dev` reportó 0 vulnerabilidades.
 
@@ -35,12 +41,24 @@ Nodemailer 10.6.1 y node-cron 4.6.0. La app requiere Node.js 20 o superior.
 y expone filtros y búsqueda de clientes para el futuro agente. Las notificaciones
 al crear siguen a cargo de la ruta. El contrato HTTP conserva sus pruebas originales.
 
-**Tarea 4 — Fase 2: agente de IA** (ver §7). Usar Ollama como proveedor
-local. Evaluar primero `qwen3:4b` en el Mac M1 Pro de 16 GB y medir la
-precisión de llamadas a herramientas en español. Usar un cliente simulado en
-las pruebas automáticas. OpenAI queda como opción si se habilitan créditos
-de API en la cuenta. Antes de implementar el agente, revisar el alcance de
-la mejora visual del CRM.
+**Siguiente trabajo — Mejora visual del CRM.** Priorizar dashboard y
+calendario: jerarquía visual, estados de citas fáciles de distinguir y navegación
+adaptada a pantallas pequeñas. Si se adopta React, empezar gradualmente por
+el calendario y conservar Express, SQLite y los flujos existentes. La mejora
+visual todavía no se ha implementado.
+
+**Tarea 4 — Fase 2: agente de IA** (ver §7). Continuar después de la mejora
+visual. Ollama 0.40.16 está instalado con Homebrew en el Mac M1 Pro de 16 GB.
+Se verificó `/api/version` con un servidor temporal. Para probar el modelo,
+ejecutar `ollama serve` en una terminal y `ollama run qwen3:4b` en otra;
+la primera ejecución descarga unos 2,5 GB. La descarga y la prueba real del
+modelo quedan pendientes.
+
+Evaluar en español la selección de herramientas, las citas ambiguas y la
+confirmación antes de cambios. El agente debe llamar al servicio de citas y
+usar un cliente simulado en las pruebas automáticas. Ollama es el proveedor
+elegido para el uso local sin cargos de API. OpenAI queda como opción de
+comparación si la cuenta de ChatGPT Pro dispone de créditos de API.
 
 ### Lecciones de las sesiones anteriores
 
