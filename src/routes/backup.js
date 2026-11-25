@@ -56,8 +56,8 @@ router.post('/import', (req, res) => {
 
   const insert = db.prepare(`
     INSERT INTO appointments
-      (client_name, phone, email, address, date, time, notes, status, contacted)
-    VALUES (?,?,?,?,?,?,?,?,?)
+      (client_name, business_name, phone, email, address, date, time, notes, status, contacted)
+    VALUES (?,?,?,?,?,?,?,?,?,?)
   `);
 
   const tx = db.transaction(() => {
@@ -65,6 +65,7 @@ router.post('/import', (req, res) => {
     for (const a of valid) {
       insert.run(
         a.client_name,
+        a.business_name || '',
         a.phone || '',
         a.email || '',
         a.address || '',

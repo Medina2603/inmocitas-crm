@@ -44,6 +44,7 @@ function list({ from = null, to = null, status = null, q = '' } = {}) {
       AND (@to IS NULL OR date <= @to)
       AND (@status IS NULL OR status = @status)
       AND (@q = '' OR instr(lower(client_name), lower(@q)) > 0
+        OR instr(lower(business_name), lower(@q)) > 0
         OR instr(phone, @q) > 0 OR instr(lower(email), lower(@q)) > 0
         OR instr(lower(address), lower(@q)) > 0)
     ORDER BY date ASC, time ASC
@@ -64,11 +65,12 @@ function create(data) {
   const info = db
     .prepare(
       `INSERT INTO appointments
-        (client_name, phone, email, address, date, time, notes, status, contacted)
-       VALUES (?,?,?,?,?,?,?,?,?)`
+        (client_name, business_name, phone, email, address, date, time, notes, status, contacted)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`
     )
     .run(
       b.client_name,
+      b.business_name || '',
       b.phone || '',
       b.email || '',
       b.address || '',
@@ -98,13 +100,14 @@ const update = db.transaction((id, data) => {
 
   db.prepare(
     `UPDATE appointments SET
-       client_name=?, phone=?, email=?, address=?, date=?, time=?, notes=?,
+       client_name=?, business_name=?, phone=?, email=?, address=?, date=?, time=?, notes=?,
        status=?, contacted=?,
        reminder_24=?, reminder_2=?, reminder_30=?, call_alert=?,
        updated_at=datetime('now','localtime')
      WHERE id=?`
   ).run(
     b.client_name ?? existing.client_name,
+    b.business_name ?? existing.business_name,
     b.phone ?? existing.phone,
     b.email ?? existing.email,
     b.address ?? existing.address,
@@ -162,10 +165,11 @@ function findClients(q = '') {
   return db
     .prepare(
       `
-    SELECT DISTINCT client_name, phone, email FROM appointments
+    SELECT DISTINCT client_name, business_name, phone, email FROM appointments
     WHERE @q = '' OR instr(lower(client_name), lower(@q)) > 0
+      OR instr(lower(business_name), lower(@q)) > 0
       OR instr(phone, @q) > 0 OR instr(lower(email), lower(@q)) > 0
-    ORDER BY client_name COLLATE NOCASE, phone, email
+    ORDER BY business_name COLLATE NOCASE, client_name COLLATE NOCASE, phone, email
   `
     )
     .all({ q: searchText(q) });

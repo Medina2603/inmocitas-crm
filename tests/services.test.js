@@ -20,13 +20,39 @@ test('lista por rango inclusivo, estado y búsqueda literal', () => {
   );
 });
 
-test('busca contactos sin duplicar el mismo nombre, teléfono y correo', () => {
-  const contact = { client_name: 'Ana', phone: '3001234567', email: 'ana@example.com' };
+test('busca contactos sin duplicar el mismo nombre, negocio, teléfono y correo', () => {
+  const contact = {
+    client_name: 'Ana',
+    business_name: 'Panadería La Espiga',
+    phone: '3001234567',
+    email: 'ana@example.com',
+  };
   insertAppointment(contact);
   insertAppointment({ ...contact, time: '11:00' });
   insertAppointment({ client_name: 'Laura', email: 'laura@example.com' });
   assert.deepEqual(appointments.findClients('ANA@'), [contact]);
   assert.deepEqual(appointments.findClients('300123'), [contact]);
+  assert.deepEqual(appointments.findClients('espiga'), [contact]);
+});
+
+test('crea y edita el nombre del negocio, y la lista lo busca', () => {
+  const created = appointments.create({
+    client_name: 'Carlos',
+    business_name: '  Ferretería El Tornillo ',
+    date: '2030-01-15',
+    time: '10:00',
+  });
+  assert.equal(created.business_name, 'Ferretería El Tornillo');
+  assert.deepEqual(
+    appointments.list({ q: 'tornillo' }).map((a) => a.id),
+    [created.id]
+  );
+  const edited = appointments.update(created.id, { business_name: 'Ferretería Central' });
+  assert.equal(edited.business_name, 'Ferretería Central');
+  assert.throws(
+    () => appointments.update(created.id, { business_name: 'x'.repeat(121) }),
+    appointments.ValidationError
+  );
 });
 
 test('el servicio valida los cambios y distingue las citas inexistentes', () => {

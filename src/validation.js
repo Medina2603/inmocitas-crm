@@ -18,6 +18,7 @@ const VALID_STATUS = ['pendiente', 'confirmada', 'completada', 'cancelada'];
 
 const LIMITS = {
   client_name: 120,
+  business_name: 120,
   phone: 40,
   email: 254,
   address: 200,
@@ -89,7 +90,8 @@ function validateAppointment(body, { partial = false } = {}) {
     values[field] = val;
   };
 
-  text('client_name', 'El nombre del cliente', { required: true });
+  text('client_name', 'El nombre del contacto', { required: true });
+  text('business_name', 'El nombre del negocio', {});
   text('phone', 'El teléfono', { allowNumber: true });
   text('email', 'El correo', {});
   text('address', 'La dirección', {});

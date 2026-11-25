@@ -24,6 +24,7 @@ function clearAppointments() {
 function insertAppointment(fields) {
   const row = {
     client_name: 'Cliente de prueba',
+    business_name: '',
     phone: '',
     email: 'cliente@example.com',
     address: '',
@@ -37,8 +38,8 @@ function insertAppointment(fields) {
   const info = db
     .prepare(
       `INSERT INTO appointments
-        (client_name, phone, email, address, date, time, notes, status, contacted)
-       VALUES (@client_name,@phone,@email,@address,@date,@time,@notes,@status,@contacted)`
+        (client_name, business_name, phone, email, address, date, time, notes, status, contacted)
+       VALUES (@client_name,@business_name,@phone,@email,@address,@date,@time,@notes,@status,@contacted)`
     )
     .run(row);
   return db.prepare('SELECT * FROM appointments WHERE id = ?').get(info.lastInsertRowid);
