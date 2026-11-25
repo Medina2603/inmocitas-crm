@@ -85,7 +85,10 @@ Los recordatorios usan tu cuenta de Gmail mediante una **contraseña de aplicaci
 
 ```
 real-estate-crm/
-├── server.js              # Servidor Express: API + sirve el frontend
+├── server.js              # Arranque: listen + scheduler + abre el navegador
+├── eslint.config.js       # ESLint (formato con Prettier: .prettierrc.json)
+├── .github/workflows/     # CI: lint + tests en cada push
+├── tests/                 # node:test + supertest
 ├── start.bat / start.sh   # Lanzadores de doble clic
 ├── package.json
 ├── README.md
@@ -93,6 +96,7 @@ real-estate-crm/
 ├── data/                  # Base de datos SQLite (se crea sola)
 │   └── inmocitas.db
 ├── src/
+│   ├── app.js             # App de Express (rutas, estáticos) sin listen
 │   ├── db.js              # SQLite: esquema + semilla inicial
 │   ├── mailer.js          # Nodemailer + Gmail SMTP
 │   ├── scheduler.js       # Recordatorios automáticos (node-cron)
@@ -142,6 +146,28 @@ Al importar un respaldo se validan todas las citas: en modo **agregar** se
 omiten las inválidas (la respuesta trae `skipped` e `invalid`); en modo
 **reemplazar** se rechaza el archivo completo y no se borra nada.
 Un cuerpo que no es JSON válido devuelve `400` con mensaje en JSON.
+
+---
+
+## 🧪 Desarrollo y calidad
+
+```bash
+npm test          # node:test + supertest (base SQLite temporal, sin enviar correos)
+npm run lint      # ESLint + Prettier (--check)
+npm run format    # aplica Prettier y las correcciones automáticas de ESLint
+```
+
+- **Tests** en `tests/`: validación, CRUD de citas, reinicio de avisos al
+  reprogramar, respaldo, configuración, mailer y `scheduler.tick()` con
+  **reloj simulado** (`mock.timers`) y envío de correo simulado.
+- Cada archivo de pruebas crea su propia base en una carpeta temporal
+  (`INMOCITAS_DATA_DIR`), nunca toca `data/inmocitas.db`.
+- **GitHub Actions** (`.github/workflows/ci.yml`) corre lint y tests en
+  Node 20, 22 y 24 en cada push y pull request.
+- `src/app.js` exporta la app de Express sin `listen`; `server.js` solo la
+  pone a escuchar, inicia el scheduler y abre el navegador.
+
+Para desarrollar (tests y lint) se necesita Node.js 20 o superior.
 
 ---
 

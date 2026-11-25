@@ -25,7 +25,7 @@ entrevista (código limpio, README al día, capturas, demo funcionando).
    `reminder_2`, `reminder_30` y `call_alert` vuelven a 0.
 2. **Repositorio git** inicializado (rama `main`, primer commit con el estado
    restaurado). Trabajar por ramas. No subir `data/*.db` (ya está en `.gitignore`).
-   Remoto: `git@github.com:Medina2603/inmocitas-crm.git` (privado). Faltan las capturas.
+   Remoto: `git@github.com:Medina2603/inmocitas-crm.git` (privado).
 3. `bzsnapshot_2026-10-22-*.zip` en la carpeta padre **no es de este proyecto**
    (son backups de PostgreSQL de otro cliente). No tocarlo.
 4. `data/inmocitas.db` puede tener **datos reales** de clientes y la contraseña
@@ -60,15 +60,22 @@ INMOCITAS_DATA_DIR=/tmp/inmocitas-test PORT=3999 NO_OPEN=1 node server.js   # pr
 curl -s http://localhost:3999/api/health
 ```
 
-No hay tests ni linter todavía (ver roadmap). Para verificar un cambio: levantar en
-3999, probar los endpoints con `curl` y revisar la UI en el navegador.
+```bash
+npm test                    # node:test + supertest, base temporal y correo simulado
+npm run lint                # ESLint + prettier --check (lo mismo que corre CI)
+npm run format              # aplica Prettier + eslint --fix
+```
+
+Para verificar un cambio: `npm test` y `npm run lint` en verde, levantar en 3999
+con base temporal, probar con `curl` y revisar la UI en el navegador.
 
 ---
 
 ## 5. Arquitectura
 
 ```
-server.js            Express: estáticos /public, API /api/*, fallback SPA, scheduler.start(), abre navegador
+server.js            app.listen(), scheduler.start() y abre navegador (salvo NO_OPEN=1)
+src/app.js           Express sin listen: estáticos /public, API /api/*, JSON inválido → 400, fallback SPA
 src/db.js            Abre SQLite (carpeta `data/` o `INMOCITAS_DATA_DIR`), crea esquema, settings por defecto y semilla demo (solo si la tabla está vacía)
 src/mailer.js        getSettings(), sendMail(), plantillas HTML, .ics, notifyNewAppointment,
                      sendClientConfirmation, sendReminder, sendCallAlert, verify
@@ -79,6 +86,8 @@ public/index.html    Shell de la SPA (sidebar, topbar, modales)
 public/js/api.js     Cliente REST (+ modo demo sin backend)
 public/js/ui.js      Toasts, modales, tema, formato
 public/js/app.js     Vistas y lógica (dashboard, calendario, citas, clientes, recordatorios, config)
+tests/               *.test.js con node:test; helpers.js crea la base temporal (requerirlo primero)
+.github/workflows/   ci.yml: npm ci, lint y tests en Node 20/22/24
 ```
 
 ### Modelo de datos
@@ -133,7 +142,10 @@ Fechas y horas se guardan como **texto en hora local**; el scheduler compara con
 - No enviar correos reales durante pruebas: dejar `smtp_user`/`smtp_pass` vacíos
   o usar un transporte de prueba (`nodemailer.createTestAccount()` / Ethereal).
 - UI en español de Colombia, formato 12 h en textos al usuario, 24 h en datos.
-- Antes de decir "listo": levantar el servidor, probar con `curl` y abrir la UI.
+- Todo cambio de lógica va con su test en `tests/`. Los tests deben requerir
+  `tests/helpers.js` antes que cualquier módulo de `src/` y simular el mailer.
+- Antes de decir "listo": `npm test` y `npm run lint` en verde, levantar el
+  servidor, probar con `curl` y abrir la UI.
 
 ---
 
@@ -143,17 +155,17 @@ Cada punto es una tarea de una sesión. Marcar con `[x]` al terminar.
 
 ### Fase 0 — Base sana
 - [x] Verificar que todo arranca (puerto 3999, sin tocar la base real).
-- [ ] `git init` + `.gitignore` revisado + primer commit + subir a GitHub
-      (`github.com/Medina2603`) con README y capturas (`../preview-*.png`).
+- [x] `git init` + `.gitignore` revisado + primer commit + subir a GitHub
+      (`github.com/Medina2603`) con README y capturas (`docs/capturas/`).
 - [x] Reiniciar banderas de recordatorio al reprogramar una cita (bug §2.1).
 - [x] Validación de entrada en la API (`src/validation.js`): `POST`/`PUT` de citas
       e importación de respaldos → 400 con `{ error, errors }`. Reglas en el README.
 
 ### Fase 1 — Calidad (sube puntos en entrevistas)
-- [ ] Tests con `node:test` + `supertest`: CRUD de citas y `scheduler.tick()` con reloj simulado.
-- [ ] ESLint + Prettier y script `npm run lint`.
-- [ ] GitHub Actions: instalar, lint y tests en cada push.
-- [ ] Separar `app` de `listen` en `server.js` para poder testear.
+- [x] Tests con `node:test` + `supertest`: CRUD de citas y `scheduler.tick()` con reloj simulado.
+- [x] ESLint + Prettier y script `npm run lint`.
+- [x] GitHub Actions: instalar, lint y tests en cada push.
+- [x] Separar `app` de `listen` en `server.js` para poder testear.
 
 ### Fase 2 — Agente de IA (objetivo de portafolio)
 Meta: poder responder con verdad "sí, puse en producción un agente con LLM y
