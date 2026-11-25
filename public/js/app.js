@@ -15,6 +15,7 @@
     filter: 'todas',
     editingId: null,
     agent: { enabled: false, reachable: false, model: '', messages: [], busy: false },
+    authEnabled: false,
   };
 
   const META = {
@@ -566,6 +567,14 @@
         </div>
 
         <div class="card card-pad">
+          ${
+            state.authEnabled
+              ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid var(--border)">
+                  <div><div class="section-title">Sesión</div><p class="muted" style="font-size:13px">La app está protegida con contraseña.</p></div>
+                  <button class="btn btn-ghost" onclick="App.logout()">Cerrar sesión</button>
+                </div>`
+              : ''
+          }
           <div class="section-title" style="margin-bottom:4px">Respaldo y restauración</div>
           <p class="muted" style="font-size:13px;margin-bottom:16px">Exporta tus visitas a un archivo o restáuralas desde un respaldo.</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -1007,6 +1016,11 @@
 
     loadAll().then(render);
     loadAgentStatus();
+    API.authMe()
+      .then((me) => {
+        state.authEnabled = !!me.authEnabled;
+      })
+      .catch(() => {});
     // Refresco suave de "relativo" cada minuto
     setInterval(() => {
       if (state.view === 'dashboard' || state.view === 'reminders') render();
@@ -1032,6 +1046,13 @@
     setFilter,
     agentDecide,
     agentSuggest: (text) => sendChat(text),
+    logout: async () => {
+      try {
+        await API.logout();
+      } finally {
+        location.replace('/login.html');
+      }
+    },
   };
 
   document.addEventListener('DOMContentLoaded', init);

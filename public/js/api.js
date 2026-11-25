@@ -125,6 +125,11 @@ const API = (() => {
       headers: { 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
     });
+    if (res.status === 401 && !url.startsWith('/auth/')) {
+      // Sesión vencida o sin iniciar: al formulario de ingreso
+      location.replace('/login.html');
+      throw new Error('Inicia sesión para continuar.');
+    }
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || `Error ${res.status}`);
@@ -213,6 +218,9 @@ const API = (() => {
       })),
 
     exportUrl: () => base + '/backup/export',
+
+    authMe: () => safe('GET', '/auth/me', null, () => ({ authEnabled: false, loggedIn: true })),
+    logout: () => req('POST', '/auth/logout'),
 
     // Asistente de IA: sin datos simulados; en modo demo queda desactivado.
     agentStatus: () =>

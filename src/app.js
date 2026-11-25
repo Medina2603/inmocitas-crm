@@ -8,11 +8,22 @@ const path = require('path');
 
 require('./db'); // inicializa la base de datos al cargar
 
+const auth = require('./auth');
+
 const app = express();
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
+// Detrás de un proxy (hosting) para saber la IP real y si la conexión es HTTPS
+if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
 app.use(express.json({ limit: '10mb' }));
+// Los archivos estáticos no tienen datos: los datos solo salen por /api (protegida)
 app.use(express.static(PUBLIC_DIR));
+
+// Autenticación (solo si AUTH_PASSWORD está definida)
+app.use('/api/auth', auth.router(express));
+app.use('/api', auth.requireAuth);
 
 // API
 app.use('/api/appointments', require('./routes/appointments'));
