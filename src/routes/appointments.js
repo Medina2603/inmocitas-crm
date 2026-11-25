@@ -84,22 +84,37 @@ router.put('/:id', (req, res) => {
   if (!existing) return res.status(404).json({ error: 'Cita no encontrada.' });
   const b = req.body || {};
   const status = VALID_STATUS.includes(b.status) ? b.status : existing.status;
+  const date = b.date ?? existing.date;
+  const time = b.time ?? existing.time;
+
+  // Si la cita se reprograma, los avisos ya enviados dejan de ser válidos:
+  // se reinician las banderas para que el scheduler los vuelva a enviar.
+  const rescheduled = date !== existing.date || time !== existing.time;
+  const flags = rescheduled
+    ? { reminder_24: 0, reminder_2: 0, reminder_30: 0, call_alert: 0 }
+    : existing;
 
   db.prepare(
     `UPDATE appointments SET
        client_name=?, phone=?, email=?, address=?, date=?, time=?, notes=?,
-       status=?, contacted=?, updated_at=datetime('now','localtime')
+       status=?, contacted=?,
+       reminder_24=?, reminder_2=?, reminder_30=?, call_alert=?,
+       updated_at=datetime('now','localtime')
      WHERE id=?`
   ).run(
     b.client_name ?? existing.client_name,
     b.phone ?? existing.phone,
     b.email ?? existing.email,
     b.address ?? existing.address,
-    b.date ?? existing.date,
-    b.time ?? existing.time,
+    date,
+    time,
     b.notes ?? existing.notes,
     status,
     b.contacted != null ? (b.contacted ? 1 : 0) : existing.contacted,
+    flags.reminder_24,
+    flags.reminder_2,
+    flags.reminder_30,
+    flags.call_alert,
     req.params.id
   );
   res.json(getOne(req.params.id));

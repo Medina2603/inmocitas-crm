@@ -20,19 +20,18 @@ entrevista (código limpio, README al día, capturas, demo funcionando).
 
 ## 2. ⚠️ Estado actual — leer primero
 
-1. **Bug conocido:** `PUT /api/appointments/:id` (`src/routes/appointments.js`)
-   no reinicia `reminder_24`, `reminder_2`, `reminder_30` ni `call_alert` cuando
-   cambian `date` o `time`. Si se reprograma una cita que ya recibió avisos, no se
-   vuelven a enviar. Arreglarlo es la primera tarea de código.
-2. **No es repositorio git.** Antes de cambios grandes: `git init`, primer commit
-   con el estado restaurado, y luego trabajar por ramas. No subir `data/*.db`
-   (ya está en `.gitignore`).
+1. ~~Bug: `PUT /api/appointments/:id` no reiniciaba las banderas de aviso al
+   reprogramar.~~ Resuelto: si cambian `date` o `time`, `reminder_24`,
+   `reminder_2`, `reminder_30` y `call_alert` vuelven a 0.
+2. **Repositorio git** inicializado (rama `main`, primer commit con el estado
+   restaurado). Trabajar por ramas. No subir `data/*.db` (ya está en `.gitignore`).
+   Falta crear el remoto en GitHub.
 3. `bzsnapshot_2026-10-22-*.zip` en la carpeta padre **no es de este proyecto**
    (son backups de PostgreSQL de otro cliente). No tocarlo.
 4. `data/inmocitas.db` puede tener **datos reales** de clientes y la contraseña
    de aplicación de Gmail en la tabla `settings`. No imprimir su contenido en el
    chat ni copiarlo a fixtures, tests o commits. Para pruebas usar
-   `PORT=3999 NO_OPEN=1` y una base temporal (ver §6).
+   `INMOCITAS_DATA_DIR=<tmp> PORT=3999 NO_OPEN=1` (ver §4 y §6).
 
 ---
 
@@ -57,7 +56,7 @@ decida migrar explícitamente (ver roadmap).
 ```bash
 npm install                 # primera vez
 npm start                   # http://localhost:3000 y abre el navegador
-PORT=3999 NO_OPEN=1 node server.js   # para pruebas sin abrir navegador
+INMOCITAS_DATA_DIR=/tmp/inmocitas-test PORT=3999 NO_OPEN=1 node server.js   # pruebas: base temporal, sin navegador
 curl -s http://localhost:3999/api/health
 ```
 
@@ -70,7 +69,7 @@ No hay tests ni linter todavía (ver roadmap). Para verificar un cambio: levanta
 
 ```
 server.js            Express: estáticos /public, API /api/*, fallback SPA, scheduler.start(), abre navegador
-src/db.js            Abre SQLite, crea esquema, settings por defecto y semilla demo (solo si la tabla está vacía)
+src/db.js            Abre SQLite (carpeta `data/` o `INMOCITAS_DATA_DIR`), crea esquema, settings por defecto y semilla demo (solo si la tabla está vacía)
 src/mailer.js        getSettings(), sendMail(), plantillas HTML, .ics, notifyNewAppointment,
                      sendClientConfirmation, sendReminder, sendCallAlert, verify
 src/scheduler.js     tick() cada minuto: ventanas 24h/2h/30min (±6 min) y alerta de llamada a 26h
@@ -126,8 +125,8 @@ Fechas y horas se guardan como **texto en hora local**; el scheduler compara con
 - Nada de credenciales en código, logs ni commits. `smtp_pass` vive solo en la
   base local; `GET /api/settings` ya lo devuelve como `********` y `PUT` ignora
   ese valor: mantener ese comportamiento.
-- Para pruebas: copiar el esquema a una base temporal o arrancar con una carpeta
-  `data` vacía; **no** usar ni modificar `data/inmocitas.db` real.
+- Para pruebas: arrancar con `INMOCITAS_DATA_DIR=<carpeta temporal>` (se crea
+  con esquema y semilla demo); **no** usar ni modificar `data/inmocitas.db` real.
 - No enviar correos reales durante pruebas: dejar `smtp_user`/`smtp_pass` vacíos
   o usar un transporte de prueba (`nodemailer.createTestAccount()` / Ethereal).
 - UI en español de Colombia, formato 12 h en textos al usuario, 24 h en datos.
@@ -140,10 +139,10 @@ Fechas y horas se guardan como **texto en hora local**; el scheduler compara con
 Cada punto es una tarea de una sesión. Marcar con `[x]` al terminar.
 
 ### Fase 0 — Base sana
-- [ ] Verificar que todo arranca (puerto 3999, sin tocar la base real).
+- [x] Verificar que todo arranca (puerto 3999, sin tocar la base real).
 - [ ] `git init` + `.gitignore` revisado + primer commit + subir a GitHub
       (`github.com/Medina2603`) con README y capturas (`../preview-*.png`).
-- [ ] Reiniciar banderas de recordatorio al reprogramar una cita (bug §2.1).
+- [x] Reiniciar banderas de recordatorio al reprogramar una cita (bug §2.1).
 - [ ] Validación de entrada en la API: hoy `POST` solo exige cliente, fecha y hora,
       y `PUT` no valida nada. Validar formato de fecha/hora, email y estado → 400
       con mensaje claro.

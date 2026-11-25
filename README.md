@@ -63,6 +63,8 @@ Los recordatorios usan tu cuenta de Gmail mediante una **contraseña de aplicaci
 ## 💾 Datos y respaldos
 
 - La base de datos vive en **`data/inmocitas.db`**. Es un archivo: puedes copiarlo para respaldar.
+- Para pruebas puedes usar otra carpeta sin tocar la base real:
+  `INMOCITAS_DATA_DIR=/tmp/inmocitas-test PORT=3999 NO_OPEN=1 node server.js`
 - Desde **Configuración → Respaldo** puedes **Exportar** (descarga un `.json`) e **Importar**.
 - Al importar puedes **reemplazar** todo o **agregar** a lo existente.
 
