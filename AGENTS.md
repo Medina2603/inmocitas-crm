@@ -35,11 +35,12 @@ Nodemailer 10.6.1 y node-cron 4.6.0. La app requiere Node.js 20 o superior.
 y expone filtros y búsqueda de clientes para el futuro agente. Las notificaciones
 al crear siguen a cargo de la ruta. El contrato HTTP conserva sus pruebas originales.
 
-**Tarea 4 — Fase 2: agente de IA** (ver §7). Nicolás eligió OpenAI y delegó
-la elección del modelo. Consultar la documentación oficial antes de elegirlo.
-Preparar la demo y las pruebas con un cliente simulado para evitar consumo de API.
-La integración real usa `OPENAI_API_KEY` en el entorno. Antes de implementar el
-agente, revisar el alcance de la mejora visual del CRM.
+**Tarea 4 — Fase 2: agente de IA** (ver §7). Usar Ollama como proveedor
+local. Evaluar primero `qwen3:4b` en el Mac M1 Pro de 16 GB y medir la
+precisión de llamadas a herramientas en español. Usar un cliente simulado en
+las pruebas automáticas. OpenAI queda como opción si se habilitan créditos
+de API en la cuenta. Antes de implementar el agente, revisar el alcance de
+la mejora visual del CRM.
 
 ### Lecciones de las sesiones anteriores
 
@@ -233,7 +234,7 @@ La UI muestra `error` en un toast. Reglas completas en el README.
 Meta: poder responder con verdad "sí, puse en producción un agente con LLM y
 tool calling" en postulaciones.
 
-- [ ] Módulo `src/agent/` con un LLM (Claude u OpenAI) y **tool calling** sobre
+- [ ] Módulo `src/agent/` con un LLM local (Ollama) y **tool calling** sobre
       funciones propias: `listar_citas`, `crear_cita`, `reprogramar_cita`,
       `marcar_contactado`, `buscar_cliente`. Las herramientas llaman a
       `src/services/appointments.js`, nunca SQL generado por el modelo.
