@@ -357,6 +357,31 @@ function sendCallAlert(a) {
   });
 }
 
+/**
+ * Avisos al crear una visita (desde la UI o desde el asistente): correo al
+ * negocio y confirmación al cliente, según la configuración. Nunca lanza.
+ */
+async function notifyCreated(appointment) {
+  const settings = getSettings();
+  if (settings.notify_on_create !== '1') {
+    return {
+      mail: { ok: false, message: 'Notificación desactivada.' },
+      clientMail: { ok: false, skipped: true, message: 'Notificación desactivada.' },
+    };
+  }
+  if (!settings.smtp_user || !settings.smtp_pass) {
+    return {
+      mail: { ok: false, message: 'SMTP no configurado.' },
+      clientMail: { ok: false, message: 'SMTP no configurado.' },
+    };
+  }
+  const [mail, clientMail] = await Promise.all([
+    module.exports.notifyNewAppointment(appointment),
+    module.exports.sendClientConfirmation(appointment, settings),
+  ]);
+  return { mail, clientMail };
+}
+
 async function verify() {
   const s = getSettings();
   const transporter = buildTransport(s);
@@ -367,6 +392,7 @@ async function verify() {
 module.exports = {
   sendMail,
   notifyNewAppointment,
+  notifyCreated,
   sendClientConfirmation,
   sendReminder,
   sendCallAlert,

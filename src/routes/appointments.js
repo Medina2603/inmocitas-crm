@@ -32,25 +32,7 @@ router.post(
   '/',
   handle(async (req, res) => {
     const created = appointments.create(req.body);
-
-    // Notificación al negocio + confirmación al cliente (no bloquean la respuesta)
-    const settings = mailer.getSettings();
-    const smtpConfigured = !!(settings.smtp_user && settings.smtp_pass);
-    let mail = { ok: false, message: 'Notificación desactivada.' };
-    let clientMail = { ok: false, skipped: true, message: 'Notificación desactivada.' };
-
-    if (settings.notify_on_create === '1') {
-      if (smtpConfigured) {
-        [mail, clientMail] = await Promise.all([
-          mailer.notifyNewAppointment(created),
-          mailer.sendClientConfirmation(created, settings),
-        ]);
-      } else {
-        mail = { ok: false, message: 'SMTP no configurado.' };
-        clientMail = { ok: false, message: 'SMTP no configurado.' };
-      }
-    }
-
+    const { mail, clientMail } = await mailer.notifyCreated(created);
     res.status(201).json({ appointment: created, mail, clientMail });
   })
 );
