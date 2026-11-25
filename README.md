@@ -8,6 +8,14 @@ archivo SQLite. Los datos **no se borran al cerrar**: solo tú eliminas citas.
 
 ![stack](https://img.shields.io/badge/Node.js-Express-1c2b4a) ![db](https://img.shields.io/badge/SQLite-local-16a34a) ![ui](https://img.shields.io/badge/UI-Tailwind%20CSS-2f6df6)
 
+![Dashboard](docs/capturas/dashboard.png)
+
+| Calendario (vista mes) | Modo oscuro |
+|---|---|
+| ![Calendario](docs/capturas/calendario.png) | ![Modo oscuro](docs/capturas/modo-oscuro.png) |
+
+<sub>Capturas con los datos de demostración incluidos (nombres y correos ficticios).</sub>
+
 ---
 
 ## ✨ Qué incluye
@@ -78,6 +86,7 @@ real-estate-crm/
 ├── start.bat / start.sh   # Lanzadores de doble clic
 ├── package.json
 ├── README.md
+├── docs/capturas/         # Capturas del README
 ├── data/                  # Base de datos SQLite (se crea sola)
 │   └── inmocitas.db
 ├── src/
