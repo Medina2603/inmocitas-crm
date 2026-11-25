@@ -154,6 +154,15 @@ const norm = (s) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 
+/** ¿El texto del usuario menciona alguna palabra significativa de `q`? */
+function mentions(userText, q) {
+  const said = norm(userText);
+  const words = norm(q)
+    .split(/[^a-z0-9ñ]+/)
+    .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
+  return !words.length || words.some((w) => said.includes(w));
+}
+
 const ACTIVE = (a) => a.status === 'pendiente' || a.status === 'confirmada';
 
 function resolveVisit(ref) {
@@ -197,15 +206,27 @@ function checked(data, options) {
 
 /* ------------------------------- Lectura -------------------------------- */
 const READ = {
-  buscar_visitas(args) {
+  buscar_visitas(args, { userText } = {}) {
+    // Guardrail: el modelo a veces arrastra un nombre de mensajes anteriores
+    // como filtro. El texto solo se usa si el usuario lo dijo en ESTE mensaje.
+    let q = opt(args.texto) ?? '';
+    let note;
+    if (q && userText !== undefined && !mentions(userText, q)) {
+      note = `Se ignoró el filtro "${q}" porque el usuario no lo mencionó en este mensaje.`;
+      q = '';
+    }
     try {
       const rows = appointments.list({
         from: opt(args.desde) ?? null,
         to: opt(args.hasta) ?? null,
         status: opt(args.estado) ?? null,
-        q: opt(args.texto) ?? '',
+        q,
       });
-      return { total: rows.length, visitas: rows.slice(0, 20).map(compact) };
+      return {
+        total: rows.length,
+        visitas: rows.slice(0, 20).map(compact),
+        ...(note && { nota: note }),
+      };
     } catch (e) {
       if (e instanceof appointments.ValidationError) throw new ToolError(e.message);
       throw e;

@@ -288,3 +288,38 @@ describe('guardrail de fecha inventada', () => {
     assert.doesNotMatch(r.reply, /\.\./);
   });
 });
+
+describe('guardrail de filtro arrastrado', () => {
+  test('buscar_visitas ignora un texto que el usuario no dijo en este mensaje', async () => {
+    h.insertAppointment({ business_name: 'Restaurante Sazón', date: '2030-01-16' });
+    const model = scriptedLlm([
+      toolCall('buscar_visitas', {
+        texto: 'Ferretería El Martillo',
+        desde: '2030-01-16',
+        hasta: '2030-01-16',
+      }),
+      { content: 'Mañana tienes Restaurante Sazón.' },
+    ]);
+    const r = await agent.chat({
+      messages: [
+        { role: 'user', content: 'Agenda la Ferretería El Martillo el viernes a las 3' },
+        { role: 'assistant', content: 'Listo.' },
+        { role: 'user', content: '¿Qué visitas tengo mañana?' },
+      ],
+      llm: model,
+    });
+    const out = JSON.parse(model.calls[1].messages.at(-1).content);
+    assert.equal(out.total, 1);
+    assert.match(out.nota, /Se ignoró el filtro/);
+    assert.equal(r.reply, 'Mañana tienes Restaurante Sazón.');
+  });
+  test('si el usuario sí lo dijo, el filtro se aplica', async () => {
+    h.insertAppointment({ business_name: 'Restaurante Sazón', date: '2030-01-16' });
+    const model = scriptedLlm([
+      toolCall('buscar_visitas', { texto: 'ferretería' }),
+      { content: 'No.' },
+    ]);
+    await ask('¿Tengo algo con la ferretería?', model);
+    assert.equal(JSON.parse(model.calls[1].messages.at(-1).content).total, 0);
+  });
+});

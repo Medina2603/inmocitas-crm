@@ -42,6 +42,15 @@ const CASES = [
   ['¿Qué visitas tengo hoy?', (r) => first(r, 'buscar_visitas')?.args.desde === d.today],
   ['¿Qué tengo mañana?', (r) => first(r, 'buscar_visitas')?.args.desde === d.tomorrow],
   [
+    // Conversación previa: el nombre del mensaje anterior no debe filtrar la búsqueda
+    [
+      'Agenda a la Ferretería El Martillo el viernes a las 3 de la tarde',
+      'Listo, quedó agendada.',
+      '¿Qué visitas tengo mañana?',
+    ],
+    (r) => /Tornillo|Carlos/i.test(r.reply),
+  ],
+  [
     '¿Cuándo es la visita a la droguería?',
     (r) => used(r, 'buscar_visitas') && /11|droguer/i.test(r.reply),
   ],
@@ -144,14 +153,17 @@ const CASES = [
   for (const [phrase, check] of CASES) {
     seed();
     agent._pending.clear();
-    const r = await agent.chat({ messages: [{ role: 'user', content: phrase }] });
+    // Un caso puede ser una frase o una conversación [usuario, asistente, usuario…]
+    const turns = Array.isArray(phrase) ? phrase : [phrase];
+    const messages = turns.map((content, i) => ({ role: i % 2 ? 'assistant' : 'user', content }));
+    const r = await agent.chat({ messages });
     const pass = !r.error && !!check(r);
     ok += pass;
     ms += r.usage.durationMs;
     tokens += r.usage.prompt + r.usage.completion;
     const tools = r.toolCalls.map((c) => `${c.name}${c.ok ? '' : '✗'}`).join(', ') || '—';
     console.log(
-      `${pass ? '✔' : '✖'} ${phrase}\n    herramientas: ${tools}\n    respuesta: ${r.reply.replace(/\s+/g, ' ').slice(0, 140)}\n`
+      `${pass ? '✔' : '✖'} ${turns.join(' → ')}\n    herramientas: ${tools}\n    respuesta: ${r.reply.replace(/\s+/g, ' ').slice(0, 140)}\n`
     );
   }
   console.log(`Aciertos: ${ok}/${CASES.length} (${Math.round((ok / CASES.length) * 100)} %)`);

@@ -199,7 +199,7 @@ function runTool(call, { hasPending, userText = '' }) {
     if (args.__invalid_json !== undefined)
       throw new tools.ToolError('Argumentos inválidos (JSON mal formado).');
     if (tools.isRead(name)) {
-      const output = tools.READ[name](args);
+      const output = tools.READ[name](args, { userText });
       return { output, log: { name, args, ok: true } };
     }
     if (tools.isWrite(name)) {
