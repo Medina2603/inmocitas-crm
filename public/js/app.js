@@ -51,7 +51,6 @@
   /* ============================== DERIVADOS ============================== */
   const isActive = (a) => a.status === 'pendiente' || a.status === 'confirmada';
   const today = () => UI.todayStr();
-  const future = (a) => a.date > today() || (a.date === today());
 
   function todays() { return state.appointments.filter((a) => a.date === today()); }
   function upcoming() {

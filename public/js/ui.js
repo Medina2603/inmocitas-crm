@@ -11,11 +11,11 @@ const UI = (() => {
     document.documentElement.classList.toggle('dark', dark);
     $('#iconMoon').style.display = dark ? 'none' : 'block';
     $('#iconSun').style.display = dark ? 'block' : 'none';
-    try { localStorage.setItem('inmocitas-theme', theme); } catch (e) {}
+    try { localStorage.setItem('inmocitas-theme', theme); } catch (e) { /* almacenamiento no disponible */ }
   }
   function initTheme() {
     let saved;
-    try { saved = localStorage.getItem('inmocitas-theme'); } catch (e) {}
+    try { saved = localStorage.getItem('inmocitas-theme'); } catch (e) { /* almacenamiento no disponible */ }
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     applyTheme(saved || (prefersDark ? 'dark' : 'light'));
     $('#themeBtn').addEventListener('click', () => {
