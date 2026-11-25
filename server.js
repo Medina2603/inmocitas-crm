@@ -23,7 +23,7 @@ function openBrowser(url) {
 app.listen(PORT, () => {
   const url = `http://localhost:${PORT}`;
   console.log('\n  ─────────────────────────────────────────────');
-  console.log('   InmoCitas CRM  ·  agenda inmobiliaria local');
+  console.log('   Visitas CRM  ·  agenda de visitas comerciales');
   console.log('  ─────────────────────────────────────────────');
   console.log(`   ▶ Abre:  ${url}`);
   console.log('   ▶ Cierra esta ventana para detener el servidor.\n');

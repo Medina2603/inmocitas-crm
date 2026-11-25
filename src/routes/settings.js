@@ -1,5 +1,5 @@
 /**
- * routes/settings.js — Configuración local (SMTP, asesor) + prueba de correo.
+ * routes/settings.js — Configuración local (SMTP, correo del negocio) + prueba de correo.
  */
 const express = require('express');
 const db = require('../db');
@@ -10,6 +10,7 @@ const router = express.Router();
 const ALLOWED = [
   'advisor_name',
   'advisor_email',
+  'advisor_phone',
   'smtp_user',
   'smtp_pass',
   'notify_on_create',
@@ -49,10 +50,10 @@ router.post('/test', async (req, res) => {
   const s = mailer.getSettings();
   const to = s.advisor_email || s.smtp_user;
   if (!to)
-    return res.status(400).json({ ok: false, message: 'Configura un correo de asesor primero.' });
+    return res.status(400).json({ ok: false, message: 'Configura primero el correo del negocio.' });
   const result = await mailer.sendMail({
     to,
-    subject: 'Prueba de correo — InmoCitas CRM',
+    subject: 'Prueba de correo — Visitas CRM',
     html: '<p>¡Tu configuración de correo funciona correctamente! 🎉</p>',
   });
   res.status(result.ok ? 200 : 400).json(result);

@@ -33,7 +33,7 @@ router.post(
   handle(async (req, res) => {
     const created = appointments.create(req.body);
 
-    // Notificación al asesor + confirmación al cliente (no bloquean la respuesta)
+    // Notificación al negocio + confirmación al cliente (no bloquean la respuesta)
     const settings = mailer.getSettings();
     const smtpConfigured = !!(settings.smtp_user && settings.smtp_pass);
     let mail = { ok: false, message: 'Notificación desactivada.' };

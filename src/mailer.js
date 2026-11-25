@@ -2,13 +2,25 @@
  * mailer.js
  * ---------------------------------------------------------------------------
  * Envío de correos con Nodemailer usando Gmail SMTP.
- * La configuración (usuario, contraseña de aplicación, correo del asesor)
+ * La configuración (usuario, contraseña de aplicación, correo del negocio)
  * se guarda localmente en la tabla `settings` y se lee en cada envío, de modo
  * que el usuario puede cambiarla desde la pantalla de Configuración.
  * ---------------------------------------------------------------------------
  */
 const nodemailer = require('nodemailer');
 const db = require('./db');
+
+const APP_NAME = 'Visitas CRM';
+
+/** Escapa texto del usuario antes de insertarlo en el HTML de un correo. */
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 function getSettings() {
   const rows = db.prepare('SELECT key, value FROM settings').all();
@@ -56,7 +68,7 @@ async function sendMail({ to, subject, html, icalEvent, attachments }) {
   try {
     const transporter = buildTransport(s);
     const mailOptions = {
-      from: `"InmoCitas CRM" <${s.smtp_user}>`,
+      from: `"${APP_NAME}" <${s.smtp_user}>`,
       to,
       subject,
       html,
@@ -126,7 +138,7 @@ function fmtUTC(date) {
  * America/Bogota (UTC-5 fijo, sin horario de verano). Duración por defecto: 1h.
  */
 function buildICS(appointment, settings) {
-  const advisorName = settings.advisor_name || 'Asesor Inmobiliario';
+  const advisorName = settings.advisor_name || 'Asesor comercial';
   const advisorEmail = settings.advisor_email || settings.smtp_user || '';
 
   const startStr = fmtLocal(addMinutesToLocal(appointment.date, appointment.time, 0));
@@ -136,13 +148,13 @@ function buildICS(appointment, settings) {
 
   const descriptionLines = [];
   if (appointment.notes) descriptionLines.push(appointment.notes);
-  if (appointment.phone) descriptionLines.push(`Teléfono del cliente: ${appointment.phone}`);
+  if (appointment.phone) descriptionLines.push(`Teléfono del contacto: ${appointment.phone}`);
   descriptionLines.push(`Asesor: ${advisorName}`);
 
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//InmoCitas CRM//ES',
+    `PRODID:-//${APP_NAME}//ES`,
     'METHOD:REQUEST',
     'CALSCALE:GREGORIAN',
     'BEGIN:VTIMEZONE',
@@ -159,7 +171,7 @@ function buildICS(appointment, settings) {
     `DTSTAMP:${dtstamp}`,
     `DTSTART;TZID=America/Bogota:${startStr}`,
     `DTEND;TZID=America/Bogota:${endStr}`,
-    `SUMMARY:${icsEscape(`Cita inmobiliaria — ${appointment.client_name}`)}`,
+    `SUMMARY:${icsEscape(`Visita comercial — ${appointment.business_name || appointment.client_name}`)}`,
     `LOCATION:${icsEscape(appointment.address)}`,
     `DESCRIPTION:${icsEscape(descriptionLines.join('\n'))}`,
     `ORGANIZER;CN=${icsEscape(advisorName)}:mailto:${advisorEmail}`,
@@ -208,26 +220,30 @@ function wrap(title, bodyHtml) {
   <div style="font-family:Inter,Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;
               border:1px solid #eaecf2;border-radius:14px;overflow:hidden">
     <div style="background:${brand};padding:20px 28px;color:#fff">
-      <div style="font-size:13px;letter-spacing:2px;text-transform:uppercase;opacity:.7">InmoCitas CRM</div>
+      <div style="font-size:13px;letter-spacing:2px;text-transform:uppercase;opacity:.7">${APP_NAME}</div>
       <div style="font-size:20px;font-weight:700;margin-top:2px">${title}</div>
     </div>
     <div style="padding:24px 28px;color:#2b303b;font-size:15px;line-height:1.6">${bodyHtml}</div>
     <div style="padding:14px 28px;background:#f7f8fb;color:#9aa1b1;font-size:12px">
-      Mensaje automático de tu agenda inmobiliaria local.
+      Mensaje automático de tu agenda de visitas comerciales.
     </div>
   </div>`;
 }
 
 const row = (label, val) =>
   `<tr><td style="padding:6px 0;color:#8b93a7;width:130px">${label}</td>
-       <td style="padding:6px 0;font-weight:600">${val || '—'}</td></tr>`;
+       <td style="padding:6px 0;font-weight:600">${val ? escapeHtml(val) : '—'}</td></tr>`;
+
+/** Nombre para asuntos y textos: "Negocio (Contacto)" o solo el contacto. */
+const who = (a) => (a.business_name ? `${a.business_name} (${a.client_name})` : a.client_name);
 
 function appointmentTable(a) {
   return `<table style="width:100%;border-collapse:collapse;margin-top:8px">
-    ${row('Cliente', a.client_name)}
+    ${row('Negocio', a.business_name)}
+    ${row('Contacto', a.client_name)}
     ${row('Teléfono', a.phone)}
     ${row('Correo', a.email)}
-    ${row('Propiedad', a.address)}
+    ${row('Dirección', a.address)}
     ${row('Fecha', a.date)}
     ${row('Hora', a.time)}
     ${row('Estado', a.status)}
@@ -239,20 +255,20 @@ function appointmentTable(a) {
 function notifyNewAppointment(a) {
   const s = getSettings();
   const to = s.advisor_email || s.smtp_user;
-  if (!to) return Promise.resolve({ ok: false, message: 'Sin correo de asesor.' });
+  if (!to) return Promise.resolve({ ok: false, message: 'Sin correo del negocio configurado.' });
   const ics = buildICS(a, s);
   return sendMail({
     to,
-    subject: `Nueva cita: ${a.client_name} — ${a.date} ${a.time}`,
+    subject: `Nueva visita: ${who(a)} — ${a.date} ${a.time}`,
     html: wrap(
-      'Nueva cita agendada',
-      `<p>Se registró una nueva cita en tu agenda:</p>${appointmentTable(a)}`
+      'Nueva visita agendada',
+      `<p>Se registró una nueva visita en tu agenda:</p>${appointmentTable(a)}`
     ),
     // Adjunto normal (no icalEvent/METHOD:REQUEST): igual que en sendClientConfirmation,
     // evita que Gmail clasifique el auto-envío como invitación sospechosa y lo mande a Spam.
     attachments: [
       {
-        filename: 'cita.ics',
+        filename: 'visita.ics',
         content: ics,
         contentType: 'text/calendar; charset=utf-8; method=REQUEST',
       },
@@ -274,34 +290,36 @@ function sendClientConfirmation(appointment, settings) {
     });
   }
   const s = settings || getSettings();
-  const advisorName = s.advisor_name || 'Asesor Inmobiliario';
+  const advisorName = s.advisor_name || 'Asesor comercial';
   const advisorPhone = s.advisor_phone || '';
   const fechaLarga = formatFechaLarga(appointment.date);
   const horaFmt = formatHora12(appointment.time);
   const ics = buildICS(appointment, s);
 
   const bodyHtml = `
-    <p>Hola <b>${appointment.client_name}</b>,</p>
-    <p>Tu cita ha sido confirmada. Aquí tienes los detalles:</p>
+    <p>Hola <b>${escapeHtml(appointment.client_name)}</b>,</p>
+    <p>Confirmamos nuestra visita${
+      appointment.business_name ? ` a <b>${escapeHtml(appointment.business_name)}</b>` : ''
+    }. Estos son los detalles:</p>
     <table style="width:100%;border-collapse:collapse;margin-top:8px">
       ${row('Fecha', fechaLarga)}
       ${row('Hora', horaFmt)}
-      ${row('Propiedad', appointment.address)}
+      ${row('Dirección', appointment.address)}
       ${row('Asesor', advisorName)}
       ${row('Teléfono del asesor', advisorPhone)}
     </table>
-    <p style="margin-top:14px">Te esperamos puntual. Si necesitas reprogramar o tienes alguna
-    duda antes de la cita, no dudes en contactarnos.</p>`;
+    <p style="margin-top:14px">Si necesitas cambiar la fecha o tienes alguna duda antes de la
+    visita, respóndenos a este correo.</p>`;
 
   return sendMail({
     to: appointment.email,
-    subject: `Confirmación de tu cita — ${fechaLarga} a las ${horaFmt}`,
-    html: wrap('Cita confirmada', bodyHtml),
+    subject: `Confirmación de visita — ${fechaLarga} a las ${horaFmt}`,
+    html: wrap('Visita confirmada', bodyHtml),
     // Adjunto normal (no icalEvent): evita que Gmail lo clasifique como
     // invitación de calendario y lo mande a Spam del cliente.
     attachments: [
       {
-        filename: 'cita.ics',
+        filename: 'visita.ics',
         content: ics,
         contentType: 'text/calendar; charset=utf-8; method=REQUEST',
       },
@@ -315,8 +333,11 @@ function sendReminder(a, label) {
   if (!to) return Promise.resolve({ ok: false });
   return sendMail({
     to,
-    subject: `Recordatorio (${label}): ${a.client_name} — ${a.time}`,
-    html: wrap(`Recordatorio · ${label}`, `<p>Tienes una cita próxima:</p>${appointmentTable(a)}`),
+    subject: `Recordatorio (${label}): ${who(a)} — ${a.time}`,
+    html: wrap(
+      `Recordatorio · ${label}`,
+      `<p>Tienes una visita próxima:</p>${appointmentTable(a)}`
+    ),
   });
 }
 
@@ -326,12 +347,12 @@ function sendCallAlert(a) {
   if (!to) return Promise.resolve({ ok: false });
   return sendMail({
     to,
-    subject: `Pendiente: llamar al cliente ${a.client_name}`,
+    subject: `Pendiente: llamar a ${who(a)}`,
     html: wrap(
       'Pendiente: llamar al cliente',
-      `<p>La cita con <b>${a.client_name}</b> está próxima y aún no marcaste el contacto como realizado.</p>
+      `<p>La visita a <b>${escapeHtml(who(a))}</b> está próxima y aún no marcaste el contacto como realizado.</p>
        ${appointmentTable(a)}
-       <p style="margin-top:14px">Llama al cliente para confirmar antes de la reunión.</p>`
+       <p style="margin-top:14px">Llama para confirmar la visita antes de ir.</p>`
     ),
   });
 }
@@ -350,6 +371,7 @@ module.exports = {
   sendReminder,
   sendCallAlert,
   buildICS,
+  escapeHtml,
   verify,
   getSettings,
 };
