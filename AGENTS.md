@@ -38,22 +38,11 @@ git branch -d feat/fase-1-calidad && git push origin --delete feat/fase-1-calida
 Nodemailer 10.6.1 y node-cron 4.6.0. La app requiere Node.js 20 o superior.
 `npm audit --omit=dev` reportó 0 vulnerabilidades.
 
-**Tarea 3 — Capa de datos antes del agente** (rama `refactor/capa-de-datos`).
-Hoy el SQL de citas vive dentro de `src/routes/appointments.js`. El agente de la
-Fase 2 debe llamar a las mismas funciones que la API, así que primero:
-
-- Crear `src/services/appointments.js` con funciones puras de dominio:
-  `list({ from, to, status, q })`, `get(id)`, `create(data)`, `update(id, data)`
-  (incluye el reinicio de banderas al cambiar fecha/hora), `remove(id)`,
-  `complete(id)`, `setContacted(id, bool)`, `findClients(q)`.
-- Todas validan con `src/validation.js` y lanzan un error tipado
-  (p. ej. `class ValidationError { errors }`, `class NotFoundError`) que las
-  rutas traducen a 400 / 404 con el mismo formato `{ error, errors }` de hoy.
-- Las rutas quedan delgadas (parsear → llamar servicio → responder).
-- Los tests actuales de `tests/appointments.test.js` deben seguir pasando **sin
-  cambios** (son el contrato de la API). Agregar `tests/services.test.js`.
-- El envío de notificaciones al crear (`notify_on_create`) se queda en la ruta,
-  no en el servicio.
+**Tarea 3 — Capa de datos antes del agente** ✅ Completada en
+`refactor/capa-de-datos`, sobre la rama de mantenimiento. El servicio
+`src/services/appointments.js` comparte las operaciones de citas con la API
+y expone filtros y búsqueda de clientes para el futuro agente. Las notificaciones
+al crear siguen a cargo de la ruta. El contrato HTTP conserva sus pruebas originales.
 
 **Tarea 4 — Fase 2: agente de IA** (ver §7). Empezar por el módulo `src/agent/`
 con tool calling sobre `src/services/appointments.js`. Decisiones a consultar
@@ -247,7 +236,7 @@ La UI muestra `error` en un toast. Reglas completas en el README.
 ### Fase 1.5 — Mantenimiento
 
 - [x] Actualizar dependencias vulnerables (Tarea 2 de §0).
-- [ ] Capa de datos `src/services/appointments.js` (Tarea 3 de §0).
+- [x] Capa de datos `src/services/appointments.js` (Tarea 3 de §0).
 
 ### Fase 2 — Agente de IA (objetivo de portafolio)
 

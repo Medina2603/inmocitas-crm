@@ -101,6 +101,8 @@ real-estate-crm/
 │   ├── mailer.js          # Nodemailer + Gmail SMTP
 │   ├── scheduler.js       # Recordatorios automáticos (node-cron)
 │   ├── validation.js      # Validación de los datos de una cita
+│   ├── services/
+│   │   └── appointments.js  # Operaciones de citas y búsqueda de clientes
 │   └── routes/
 │       ├── appointments.js  # CRUD de citas
 │       ├── settings.js      # Configuración y prueba de correo
