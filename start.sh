@@ -11,7 +11,7 @@ echo ""
 
 if ! command -v node >/dev/null 2>&1; then
   echo "  [ERROR] Node.js no está instalado."
-  echo "  Descárgalo desde https://nodejs.org  (versión 18 o superior)"
+  echo "  Descárgalo desde https://nodejs.org  (versión 20 o superior)"
   echo ""
   read -p "  Presiona Enter para salir..."
   exit 1

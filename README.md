@@ -36,7 +36,7 @@ archivo SQLite. Los datos **no se borran al cerrar**: solo tú eliminas citas.
 
 ### Requisito único
 
-[Node.js 18 o superior](https://nodejs.org) instalado.
+[Node.js 20 o superior](https://nodejs.org) instalado.
 
 ### Opción A — Doble clic (lo más fácil)
 

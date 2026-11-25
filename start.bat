@@ -9,7 +9,7 @@ echo.
 where node >nul 2>nul
 if errorlevel 1 (
   echo  [ERROR] Node.js no esta instalado.
-  echo  Descargalo desde https://nodejs.org  ^(version 18 o superior^)
+  echo  Descargalo desde https://nodejs.org  ^(version 20 o superior^)
   echo.
   pause
   exit /b 1
