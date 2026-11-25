@@ -25,7 +25,7 @@ entrevista (código limpio, README al día, capturas, demo funcionando).
    `reminder_2`, `reminder_30` y `call_alert` vuelven a 0.
 2. **Repositorio git** inicializado (rama `main`, primer commit con el estado
    restaurado). Trabajar por ramas. No subir `data/*.db` (ya está en `.gitignore`).
-   Falta crear el remoto en GitHub.
+   Remoto: `git@github.com:Medina2603/inmocitas-crm.git` (privado). Faltan las capturas.
 3. `bzsnapshot_2026-10-22-*.zip` en la carpeta padre **no es de este proyecto**
    (son backups de PostgreSQL de otro cliente). No tocarlo.
 4. `data/inmocitas.db` puede tener **datos reales** de clientes y la contraseña
