@@ -45,7 +45,16 @@ describe('validateAppointment (crear)', () => {
     assert.deepEqual(v.values, { client_name: 'Ana', date: '2026-12-10', time: '14:30' });
   });
 
-  test('exige cliente, fecha y hora', () => {
+  test('acepta solo el negocio sin persona de contacto', () => {
+    const v = validateAppointment({
+      business_name: 'Ferretería',
+      date: '2026-12-10',
+      time: '10:00',
+    });
+    assert.equal(v.ok, true);
+  });
+
+  test('exige negocio o contacto, fecha y hora', () => {
     const v = validateAppointment({});
     assert.equal(v.ok, false);
     assert.deepEqual(Object.keys(v.errors).sort(), ['client_name', 'date', 'time']);
@@ -100,8 +109,9 @@ describe('validateAppointment (editar, parcial)', () => {
     assert.deepEqual(v.values, {});
   });
 
-  test('no permite vaciar cliente, fecha ni hora', () => {
+  test('no permite vaciar fecha ni hora; el nombre lo revisa el servicio', () => {
     const v = validateAppointment({ client_name: '', date: '', time: '' }, { partial: true });
-    assert.deepEqual(Object.keys(v.errors).sort(), ['client_name', 'date', 'time']);
+    assert.deepEqual(Object.keys(v.errors).sort(), ['date', 'time']);
+    assert.equal(v.values.client_name, '');
   });
 });

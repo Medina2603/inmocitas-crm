@@ -2,7 +2,8 @@
  * validation.js — Validación y normalización de los datos de una cita.
  *
  * validateAppointment(body, { partial })
- *   · partial = false (crear): client_name, date y time son obligatorios.
+ *   · partial = false (crear): date y time son obligatorios, y al menos uno de
+ *     business_name (negocio) o client_name (persona de contacto).
  *   · partial = true  (editar): solo se validan los campos presentes.
  *
  * Devuelve { ok, errors, values }:
@@ -30,6 +31,8 @@ const TIME_RE = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const isMissing = (v) => v === undefined || v === null;
+
+const NAME_REQUIRED = 'Escribe el nombre del negocio o de la persona de contacto.';
 
 /** true si `str` es una fecha YYYY-MM-DD que existe en el calendario. */
 function isValidDate(str) {
@@ -90,8 +93,16 @@ function validateAppointment(body, { partial = false } = {}) {
     values[field] = val;
   };
 
-  text('client_name', 'El nombre del contacto', { required: true });
+  text('client_name', 'El nombre del contacto', {});
   text('business_name', 'El nombre del negocio', {});
+
+  // Una visita necesita a quién se visita: el negocio, la persona o ambos.
+  // En edición parcial, el servicio revisa la combinación con lo ya guardado.
+  if (!partial && !errors.client_name && !errors.business_name) {
+    if (!values.client_name && !values.business_name) {
+      errors.client_name = NAME_REQUIRED;
+    }
+  }
   text('phone', 'El teléfono', { allowNumber: true });
   text('email', 'El correo', {});
   text('address', 'La dirección', {});
@@ -150,4 +161,11 @@ function badRequest(res, errors) {
   });
 }
 
-module.exports = { validateAppointment, badRequest, VALID_STATUS, isValidDate, normalizeTime };
+module.exports = {
+  NAME_REQUIRED,
+  validateAppointment,
+  badRequest,
+  VALID_STATUS,
+  isValidDate,
+  normalizeTime,
+};

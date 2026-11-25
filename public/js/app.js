@@ -614,8 +614,8 @@
       notes: $('#f-notes').value.trim(),
       contacted: $('#f-contacted').checked ? 1 : 0,
     };
-    if (!data.client_name || !data.date || !data.time) {
-      toast('warn', 'Faltan datos', 'Persona de contacto, fecha y hora son obligatorios.');
+    if ((!data.client_name && !data.business_name) || !data.date || !data.time) {
+      toast('warn', 'Faltan datos', 'Escribe el negocio o la persona de contacto, la fecha y la hora.');
       return;
     }
     const btn = $('#saveBtn');

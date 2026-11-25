@@ -1,5 +1,5 @@
 const db = require('../db');
-const { validateAppointment, isValidDate, VALID_STATUS } = require('../validation');
+const { validateAppointment, isValidDate, VALID_STATUS, NAME_REQUIRED } = require('../validation');
 
 class ValidationError extends Error {
   constructor(errors) {
@@ -88,6 +88,9 @@ const update = db.transaction((id, data) => {
   const existing = get(id);
   const b = validated(data, { partial: true });
   const status = b.status ?? existing.status;
+  const clientName = b.client_name ?? existing.client_name;
+  const businessName = b.business_name ?? existing.business_name;
+  if (!clientName && !businessName) throw new ValidationError({ client_name: NAME_REQUIRED });
   const date = b.date ?? existing.date;
   const time = b.time ?? existing.time;
 
@@ -106,8 +109,8 @@ const update = db.transaction((id, data) => {
        updated_at=datetime('now','localtime')
      WHERE id=?`
   ).run(
-    b.client_name ?? existing.client_name,
-    b.business_name ?? existing.business_name,
+    clientName,
+    businessName,
     b.phone ?? existing.phone,
     b.email ?? existing.email,
     b.address ?? existing.address,
