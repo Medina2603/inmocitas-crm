@@ -12,26 +12,17 @@ Idioma del proyecto: **español** (UI, comentarios, commits, mensajes al usuario
 
 ### Estado de git
 
-- `main` (= `origin/main`): Fase 0 completa (git, bug §2.1, validación de la API).
-- **`feat/fase-1-calidad`** (subida a `origin`, **sin unir a `main`**):
-  capturas en el README + toda la Fase 1 (app separada de `listen`, 42 tests,
-  ESLint + Prettier, GitHub Actions). **CI en verde en Node 20, 22 y 24.**
-- Antes de cualquier tarea nueva: `git status`, `git branch -a`, `npm test`,
-  `npm run lint`. Todo debe estar en verde.
-- Verificación local del 25-nov-2026 en `650684a`: árbol limpio al iniciar,
-  42 pruebas aprobadas y lint en verde. `main` era ancestro de
-  `feat/fase-1-calidad`, por lo que la integración local admitía avance rápido.
-  La Tarea 1 queda pendiente de aprobación. Antes de integrar, confirmar el
-  estado remoto y volver a comprobar si el avance rápido sigue siendo posible.
+- `main` (= `origin/main`): Fases 0 y 1 integradas. La Fase 1 añadió
+  capturas al README, separó la app de `listen` e incorporó 42 pruebas,
+  ESLint, Prettier y CI en Node 20, 22 y 24.
+- Antes de cualquier tarea nueva: `git status`, `git branch -a`, `npm test`
+  y `npm run lint`.
+- El mantenimiento de dependencias y la capa de datos viven en ramas locales.
 
 ### Tareas pendientes, en orden
 
-**Tarea 1 — Unir la Fase 1 a `main`** (solo si Nicolás lo aprueba):
-
-```bash
-git checkout main && git merge --ff-only feat/fase-1-calidad && git push
-git branch -d feat/fase-1-calidad && git push origin --delete feat/fase-1-calidad
-```
+**Tarea 1 — Unir la Fase 1 a `main`** ✅ Integrada por avance rápido con
+aprobación de Nicolás y publicada en `origin/main`.
 
 **Tarea 2 — Actualizar dependencias vulnerables** ✅ Completada en
 `chore/actualizar-dependencias` (basada en `feat/fase-1-calidad`). Express 4.22.3,
@@ -44,12 +35,11 @@ Nodemailer 10.6.1 y node-cron 4.6.0. La app requiere Node.js 20 o superior.
 y expone filtros y búsqueda de clientes para el futuro agente. Las notificaciones
 al crear siguen a cargo de la ruta. El contrato HTTP conserva sus pruebas originales.
 
-**Tarea 4 — Fase 2: agente de IA** (ver §7). Empezar por el módulo `src/agent/`
-con tool calling sobre `src/services/appointments.js`. Decisiones a consultar
-con Nicolás antes de empezar: proveedor (Claude u OpenAI) y modelo (consultar la
-documentación oficial del proveedor para el nombre de modelo vigente; no
-escribirlo de memoria). La API key va en variable de entorno
-(`.env`, ya ignorado por git), nunca en la base ni en el código.
+**Tarea 4 — Fase 2: agente de IA** (ver §7). Nicolás eligió OpenAI y delegó
+la elección del modelo. Consultar la documentación oficial antes de elegirlo.
+Preparar la demo y las pruebas con un cliente simulado para evitar consumo de API.
+La integración real usa `OPENAI_API_KEY` en el entorno. Antes de implementar el
+agente, revisar el alcance de la mejora visual del CRM.
 
 ### Lecciones de las sesiones anteriores
 
@@ -226,7 +216,7 @@ La UI muestra `error` en un toast. Reglas completas en el README.
 - [x] Reiniciar banderas de recordatorio al reprogramar una cita.
 - [x] Validación de entrada en la API (`src/validation.js`).
 
-### Fase 1 — Calidad ✅ (en `feat/fase-1-calidad`, pendiente de unir)
+### Fase 1 — Calidad ✅ (integrada en `main`)
 
 - [x] Tests con `node:test` + `supertest`: CRUD de citas y `scheduler.tick()` con reloj simulado.
 - [x] ESLint + Prettier y script `npm run lint`.
