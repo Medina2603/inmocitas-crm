@@ -53,6 +53,22 @@ db.exec(`
     key   TEXT PRIMARY KEY,
     value TEXT DEFAULT ''
   );
+
+  -- Registro de cada turno del asistente de IA (auditoría y métricas)
+  CREATE TABLE IF NOT EXISTS agent_logs (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at        TEXT    DEFAULT (datetime('now','localtime')),
+    provider          TEXT    DEFAULT '',
+    model             TEXT    DEFAULT '',
+    user_message      TEXT    DEFAULT '',
+    reply             TEXT    DEFAULT '',
+    tool_calls        TEXT    DEFAULT '[]', -- JSON: [{ name, args, ok, error? }]
+    pending_action    TEXT    DEFAULT '',   -- resumen de la acción propuesta, si hubo
+    prompt_tokens     INTEGER DEFAULT 0,
+    completion_tokens INTEGER DEFAULT 0,
+    duration_ms       INTEGER DEFAULT 0,
+    error             TEXT    DEFAULT ''
+  );
 `);
 
 /* ----------------------------- MIGRACIONES -------------------------------- */

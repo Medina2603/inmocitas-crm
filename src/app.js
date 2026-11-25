@@ -18,6 +18,7 @@ app.use(express.static(PUBLIC_DIR));
 app.use('/api/appointments', require('./routes/appointments'));
 app.use('/api/settings', require('./routes/settings'));
 app.use('/api/backup', require('./routes/backup'));
+app.use('/api/agent', require('./routes/agent'));
 
 // Salud
 app.get('/api/health', (req, res) => res.json({ ok: true, time: Date.now() }));
