@@ -4,6 +4,15 @@
  * y abre el navegador automáticamente (salvo NO_OPEN=1).
  */
 const { exec } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+// Variables de .env (si existe), sin dependencias: Node ≥ 20.12 trae loadEnvFile.
+// Las variables ya definidas en el entorno tienen prioridad.
+const ENV_FILE = path.join(__dirname, '.env');
+if (fs.existsSync(ENV_FILE) && typeof process.loadEnvFile === 'function') {
+  process.loadEnvFile(ENV_FILE);
+}
 
 const app = require('./src/app'); // Express + base de datos
 const scheduler = require('./src/scheduler');
@@ -27,6 +36,10 @@ app.listen(PORT, () => {
   console.log('  ─────────────────────────────────────────────');
   console.log(`   ▶ Abre:  ${url}`);
   console.log('   ▶ Cierra esta ventana para detener el servidor.\n');
+  if (process.env.AUTH_PASSWORD) console.log('  ✓ Inicio de sesión activo (AUTH_PASSWORD).');
+  if (process.env.AGENT_ENABLED === '1') {
+    console.log(`  ✓ Asistente de IA activo (${process.env.AGENT_MODEL || 'modelo por defecto'}).`);
+  }
   scheduler.start();
   if (process.env.NO_OPEN !== '1') openBrowser(url);
 });

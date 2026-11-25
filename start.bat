@@ -1,8 +1,8 @@
 @echo off
-title InmoCitas CRM
+title Visitas CRM
 echo.
 echo  ====================================================
-echo    InmoCitas CRM - iniciando agenda inmobiliaria
+echo    Visitas CRM - iniciando agenda de visitas
 echo  ====================================================
 echo.
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# InmoCitas CRM — lanzador para macOS / Linux
+# Visitas CRM — lanzador para macOS / Linux
 set -e
 cd "$(dirname "$0")"
 
 echo ""
 echo "  ===================================================="
-echo "    InmoCitas CRM — iniciando agenda inmobiliaria"
+echo "    Visitas CRM — iniciando agenda de visitas"
 echo "  ===================================================="
 echo ""
 
