@@ -12,21 +12,16 @@ Idioma del proyecto: **español** (UI, comentarios, commits, mensajes al usuario
 
 ### Estado de git
 
-- `main` (= `origin/main`): Fase 0 completa (git, bug §2.1, validación de la API).
-- **`feat/fase-1-calidad`** (subida a `origin`, **sin unir a `main`**):
-  capturas en el README + toda la Fase 1 (app separada de `listen`, 42 tests,
-  ESLint + Prettier, GitHub Actions). **CI en verde en Node 20, 22 y 24.**
-- Antes de cualquier tarea nueva: `git status`, `git branch -a`, `npm test`,
-  `npm run lint`. Todo debe estar en verde.
+- `main` (= `origin/main`): Fases 0 y 1 integradas. La Fase 1 añadió
+  capturas al README, separó la app de `listen` e incorporó 42 pruebas,
+  ESLint, Prettier y CI en Node 20, 22 y 24.
+- Antes de cualquier tarea nueva: `git status`, `git branch -a`, `npm test`
+  y `npm run lint`.
 
 ### Tareas pendientes, en orden
 
-**Tarea 1 — Unir la Fase 1 a `main`** (solo si Nicolás lo aprueba):
-
-```bash
-git checkout main && git merge --ff-only feat/fase-1-calidad && git push
-git branch -d feat/fase-1-calidad && git push origin --delete feat/fase-1-calidad
-```
+**Tarea 1 — Unir la Fase 1 a `main`** ✅ Integrada por avance rápido con
+aprobación de Nicolás y publicada en `origin/main`.
 
 **Tarea 2 — Actualizar dependencias vulnerables** (rama `chore/actualizar-dependencias`).
 `npm audit` reporta problemas en dependencias de producción:
@@ -241,7 +236,7 @@ La UI muestra `error` en un toast. Reglas completas en el README.
 - [x] Reiniciar banderas de recordatorio al reprogramar una cita.
 - [x] Validación de entrada en la API (`src/validation.js`).
 
-### Fase 1 — Calidad ✅ (en `feat/fase-1-calidad`, pendiente de unir)
+### Fase 1 — Calidad ✅ (integrada en `main`)
 
 - [x] Tests con `node:test` + `supertest`: CRUD de citas y `scheduler.tick()` con reloj simulado.
 - [x] ESLint + Prettier y script `npm run lint`.
