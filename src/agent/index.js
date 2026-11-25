@@ -52,7 +52,12 @@ async function confirmAction(id) {
   const p = takePending(id);
   const appointment = p.run();
   const notifications = p.creates ? await mailer.notifyCreated(appointment) : null;
-  return { ok: true, message: `Hecho: ${p.summary}.`, appointment, notifications };
+  return {
+    ok: true,
+    message: `Hecho: ${p.summary.replace(/\.$/, '')}.`,
+    appointment,
+    notifications,
+  };
 }
 
 function cancelAction(id) {

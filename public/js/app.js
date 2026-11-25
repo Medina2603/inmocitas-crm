@@ -14,6 +14,7 @@
     search: '',
     filter: 'todas',
     editingId: null,
+    agent: { enabled: false, reachable: false, model: '', messages: [], busy: false },
   };
 
   const META = {
@@ -23,6 +24,7 @@
     clients: { title: 'Clientes', sub: 'Negocios en tu cartera' },
     reminders: { title: 'Recordatorios', sub: 'Acciones que requieren tu atención' },
     settings: { title: 'Configuración', sub: 'Correo y respaldos' },
+    agent: { title: 'Asistente', sub: 'Agenda y actualiza visitas escribiendo' },
   };
 
   /* ============================ CARGA DE DATOS =========================== */
@@ -103,6 +105,7 @@
       clients: renderClients,
       reminders: renderReminders,
       settings: renderSettings,
+      agent: renderAgent,
     })[state.view]();
   }
 
@@ -580,6 +583,136 @@
       </div>`;
   }
 
+  /* ============================== ASISTENTE ============================ */
+  const SUGGESTIONS = [
+    '¿Qué visitas tengo mañana?',
+    'Agenda a la Ferretería El Martillo el viernes a las 3 de la tarde',
+    'Ya llamé a Carlos de la ferretería',
+    'La visita de la panadería ya la hice',
+  ];
+
+  async function loadAgentStatus() {
+    try {
+      const s = await API.agentStatus();
+      Object.assign(state.agent, {
+        enabled: !!s.enabled,
+        reachable: !!s.reachable,
+        model: s.model || '',
+      });
+    } catch {
+      state.agent.enabled = false;
+    }
+    $('#nav-agent').hidden = !state.agent.enabled;
+  }
+
+  function renderAgent() {
+    const ag = state.agent;
+    $('#pageSub').textContent = META.agent.sub;
+    if (!ag.enabled) {
+      $('#view').innerHTML =
+        `<div class="card">${emptyState('Asistente desactivado', 'Actívalo en el servidor con AGENT_ENABLED=1 (ver README).')}</div>`;
+      return;
+    }
+    $('#view').innerHTML = `
+      <div class="card chat">
+        <div class="chat-head">
+          <span class="dot-status ${ag.reachable ? 'on' : 'off'}"></span>
+          <span class="cell-sub">${ag.reachable ? 'Modelo listo' : 'El modelo no responde (¿está corriendo Ollama?)'} · ${UI.escape(ag.model)}</span>
+        </div>
+        <div class="chat-log" id="chatLog"></div>
+        <form class="chat-input" id="chatForm">
+          <input class="input" id="chatText" autocomplete="off" maxlength="2000"
+            placeholder="Ej. Agenda a la Panadería La Espiga el lunes a las 10" />
+          <button class="btn btn-primary" id="chatSend" type="submit">Enviar</button>
+        </form>
+      </div>`;
+    renderChatLog();
+    $('#chatForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendChat($('#chatText').value);
+    });
+    $('#chatText').focus();
+  }
+
+  function renderChatLog() {
+    const log = $('#chatLog');
+    if (!log) return;
+    const ag = state.agent;
+    const bubbles = ag.messages.map((m, i) => {
+      const pending =
+        m.pending && m.pending.state === 'open'
+          ? `<div class="chat-actions">
+              <button class="btn btn-sm btn-primary" onclick="App.agentDecide(${i}, true)">Confirmar</button>
+              <button class="btn btn-sm btn-ghost" onclick="App.agentDecide(${i}, false)">Cancelar</button>
+            </div>`
+          : m.pending
+            ? `<div class="cell-sub" style="margin-top:6px">${m.pending.state === 'done' ? '✅ Confirmado' : '✖ Cancelado'}</div>`
+            : '';
+      // Texto escapado; solo se permite **negrita** y saltos de línea del modelo
+      const html = UI.escape(m.content)
+        .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+        .replace(/\n/g, '<br>');
+      return `<div class="bubble ${m.role}">${html}${pending}</div>`;
+    });
+    if (!ag.messages.length) {
+      bubbles.push(`
+        <div class="chat-empty">
+          <p class="muted" style="margin-bottom:10px">Escribe qué necesitas. Los cambios siempre te piden confirmación.</p>
+          ${SUGGESTIONS.map((s) => `<button class="chip" onclick="App.agentSuggest(this.textContent)">${UI.escape(s)}</button>`).join('')}
+        </div>`);
+    }
+    if (ag.busy) bubbles.push('<div class="bubble assistant typing">Pensando…</div>');
+    log.innerHTML = bubbles.join('');
+    log.scrollTop = log.scrollHeight;
+    const send = $('#chatSend');
+    if (send) send.disabled = ag.busy;
+  }
+
+  async function sendChat(text) {
+    const ag = state.agent;
+    text = String(text || '').trim();
+    if (!text || ag.busy) return;
+    ag.messages.push({ role: 'user', content: text });
+    ag.busy = true;
+    const input = $('#chatText');
+    if (input) input.value = '';
+    renderChatLog();
+    try {
+      // Al modelo solo se le envía el texto de la conversación (sin estados de botones)
+      const history = ag.messages.map((m) => ({ role: m.role, content: m.content }));
+      const r = await API.agentChat(history);
+      ag.messages.push({
+        role: 'assistant',
+        content: r.reply,
+        pending: r.pending ? { id: r.pending.id, state: 'open' } : null,
+      });
+    } catch (e) {
+      ag.messages.push({ role: 'assistant', content: `No pude responder: ${e.message}` });
+    } finally {
+      ag.busy = false;
+      renderChatLog();
+      $('#chatText')?.focus();
+    }
+  }
+
+  async function agentDecide(index, accept) {
+    const m = state.agent.messages[index];
+    if (!m?.pending || m.pending.state !== 'open') return;
+    try {
+      const r = accept ? await API.agentConfirm(m.pending.id) : await API.agentCancel(m.pending.id);
+      m.pending.state = accept ? 'done' : 'cancelled';
+      state.agent.messages.push({ role: 'assistant', content: r.message });
+      if (accept) {
+        toast('success', 'Listo', r.message);
+        await loadAll();
+      }
+    } catch (e) {
+      m.pending.state = 'cancelled';
+      toast('error', e.message);
+    }
+    renderChatLog();
+  }
+
   /* ============================== ACCIONES ============================= */
   function openForm(id) {
     state.editingId = id || null;
@@ -873,6 +1006,7 @@
     });
 
     loadAll().then(render);
+    loadAgentStatus();
     // Refresco suave de "relativo" cada minuto
     setInterval(() => {
       if (state.view === 'dashboard' || state.view === 'reminders') render();
@@ -896,6 +1030,8 @@
     calToday,
     calNav,
     setFilter,
+    agentDecide,
+    agentSuggest: (text) => sendChat(text),
   };
 
   document.addEventListener('DOMContentLoaded', init);

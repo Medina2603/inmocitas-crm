@@ -214,6 +214,13 @@ const API = (() => {
 
     exportUrl: () => base + '/backup/export',
 
+    // Asistente de IA: sin datos simulados; en modo demo queda desactivado.
+    agentStatus: () =>
+      safe('GET', '/agent/status', null, () => ({ enabled: false, reachable: false })),
+    agentChat: (messages) => req('POST', '/agent/chat', { messages }),
+    agentConfirm: (id) => req('POST', `/agent/actions/${encodeURIComponent(id)}/confirm`),
+    agentCancel: (id) => req('POST', `/agent/actions/${encodeURIComponent(id)}/cancel`),
+
     importBackup: (payload) =>
       safe('POST', '/backup/import', payload, () => {
         if (payload.mode === 'replace') demoData = [];
