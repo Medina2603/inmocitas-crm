@@ -625,6 +625,7 @@
       const replace = await confirm({ title: 'Importar respaldo', message: `Se encontraron ${list.length} citas. ¿Reemplazar las actuales? (Cancelar = agregar a las existentes)`, okText: 'Reemplazar' });
       const r = await API.importBackup({ appointments: list, mode: replace ? 'replace' : 'append' });
       toast('success', 'Respaldo importado', `${r.imported ?? list.length} citas restauradas.`);
+      if (r.skipped) toast('warn', `${r.skipped} cita(s) omitida(s)`, r.invalid && r.invalid[0] ? `Fila ${r.invalid[0].row}: ${r.invalid[0].error}` : 'Tenían datos inválidos.');
       await loadAll(); go('appointments');
     } catch (e) { toast('error', 'No se pudo importar', e.message); }
     ev.target.value = '';

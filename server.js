@@ -24,6 +24,17 @@ app.use('/api/backup', require('./src/routes/backup'));
 // Salud
 app.get('/api/health', (req, res) => res.json({ ok: true, time: Date.now() }));
 
+// JSON malformado o demasiado grande → respuesta JSON clara (no HTML)
+app.use('/api', (err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'El cuerpo de la petición no es JSON válido.' });
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'El cuerpo de la petición es demasiado grande.' });
+  }
+  next(err);
+});
+
 // SPA fallback
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));

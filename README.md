@@ -84,6 +84,7 @@ real-estate-crm/
 │   ├── db.js              # SQLite: esquema + semilla inicial
 │   ├── mailer.js          # Nodemailer + Gmail SMTP
 │   ├── scheduler.js       # Recordatorios automáticos (node-cron)
+│   ├── validation.js      # Validación de los datos de una cita
 │   └── routes/
 │       ├── appointments.js  # CRUD de citas
 │       ├── settings.js      # Configuración y prueba de correo
@@ -113,6 +114,22 @@ real-estate-crm/
 | POST | `/api/settings/test` | Enviar correo de prueba |
 | GET | `/api/backup/export` | Descargar respaldo |
 | POST | `/api/backup/import` | Restaurar respaldo |
+
+**Validación.** `POST` y `PUT` de citas responden `400` con
+`{ "error": "mensaje legible", "errors": { "campo": "mensaje" } }` si:
+
+- falta el cliente, la fecha o la hora (en `PUT` solo se validan los campos enviados);
+- la fecha no es `AAAA-MM-DD` o no existe en el calendario (ej. `2026-02-31`);
+- la hora no es `HH:MM` en 24 h (se acepta `9:05` y se guarda como `09:05`);
+- el correo no tiene formato válido, el teléfono tiene menos de 7 dígitos,
+  el estado no es `pendiente|confirmada|completada|cancelada`
+  o `contacted` no es verdadero/falso;
+- algún texto supera su largo máximo (cliente 120, dirección 200, notas 2000).
+
+Al importar un respaldo se validan todas las citas: en modo **agregar** se
+omiten las inválidas (la respuesta trae `skipped` e `invalid`); en modo
+**reemplazar** se rechaza el archivo completo y no se borra nada.
+Un cuerpo que no es JSON válido devuelve `400` con mensaje en JSON.
 
 ---
 

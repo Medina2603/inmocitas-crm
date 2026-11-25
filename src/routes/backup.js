@@ -5,6 +5,7 @@
  */
 const express = require('express');
 const db = require('../db');
+const { validateAppointment } = require('../validation');
 
 const router = express.Router();
 
@@ -39,6 +40,27 @@ router.post('/import', (req, res) => {
   }
   const mode = b.mode === 'replace' ? 'replace' : 'append';
 
+  // Validar todas las filas antes de tocar la base.
+  const valid = [];
+  const invalid = [];
+  list.forEach((a, i) => {
+    const v = validateAppointment(a);
+    if (v.ok) valid.push(v.values);
+    else invalid.push({ row: i + 1, error: Object.values(v.errors).join(' ') });
+  });
+
+  // Reemplazar con filas inválidas borraría citas sin restaurarlas todas:
+  // se rechaza completo y no se modifica nada.
+  if (mode === 'replace' && invalid.length) {
+    const first = invalid[0];
+    return res.status(400).json({
+      error:
+        `El respaldo tiene ${invalid.length} cita(s) inválida(s); no se reemplazó nada. ` +
+        `Fila ${first.row}: ${first.error}`,
+      invalid: invalid.slice(0, 20),
+    });
+  }
+
   const insert = db.prepare(`
     INSERT INTO appointments
       (client_name, phone, email, address, date, time, notes, status, contacted)
@@ -47,9 +69,7 @@ router.post('/import', (req, res) => {
 
   const tx = db.transaction(() => {
     if (mode === 'replace') db.prepare('DELETE FROM appointments').run();
-    let n = 0;
-    for (const a of list) {
-      if (!a.client_name || !a.date || !a.time) continue;
+    for (const a of valid) {
       insert.run(
         a.client_name,
         a.phone || '',
@@ -59,15 +79,20 @@ router.post('/import', (req, res) => {
         a.time,
         a.notes || '',
         a.status || 'pendiente',
-        a.contacted ? 1 : 0
+        a.contacted || 0
       );
-      n++;
     }
-    return n;
+    return valid.length;
   });
 
   const imported = tx();
-  res.json({ ok: true, imported, mode });
+  res.json({
+    ok: true,
+    imported,
+    skipped: invalid.length,
+    invalid: invalid.slice(0, 20),
+    mode,
+  });
 });
 
 module.exports = router;

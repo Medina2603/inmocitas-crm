@@ -4,10 +4,9 @@
 const express = require('express');
 const db = require('../db');
 const mailer = require('../mailer');
+const { validateAppointment, badRequest } = require('../validation');
 
 const router = express.Router();
-
-const VALID_STATUS = ['pendiente', 'confirmada', 'completada', 'cancelada'];
 
 function getOne(id) {
   return db.prepare('SELECT * FROM appointments WHERE id = ?').get(id);
@@ -30,13 +29,10 @@ router.get('/:id', (req, res) => {
 
 /* POST /api/appointments — crea y (opcional) notifica al asesor */
 router.post('/', async (req, res) => {
-  const b = req.body || {};
-  if (!b.client_name || !b.date || !b.time) {
-    return res
-      .status(400)
-      .json({ error: 'Cliente, fecha y hora son obligatorios.' });
-  }
-  const status = VALID_STATUS.includes(b.status) ? b.status : 'pendiente';
+  const v = validateAppointment(req.body);
+  if (!v.ok) return badRequest(res, v.errors);
+  const b = v.values;
+  const status = b.status || 'pendiente';
   const info = db
     .prepare(
       `INSERT INTO appointments
@@ -52,7 +48,7 @@ router.post('/', async (req, res) => {
       b.time,
       b.notes || '',
       status,
-      b.contacted ? 1 : 0
+      b.contacted || 0
     );
 
   const created = getOne(info.lastInsertRowid);
@@ -82,8 +78,10 @@ router.post('/', async (req, res) => {
 router.put('/:id', (req, res) => {
   const existing = getOne(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Cita no encontrada.' });
-  const b = req.body || {};
-  const status = VALID_STATUS.includes(b.status) ? b.status : existing.status;
+  const v = validateAppointment(req.body, { partial: true });
+  if (!v.ok) return badRequest(res, v.errors);
+  const b = v.values;
+  const status = b.status ?? existing.status;
   const date = b.date ?? existing.date;
   const time = b.time ?? existing.time;
 
@@ -110,7 +108,7 @@ router.put('/:id', (req, res) => {
     time,
     b.notes ?? existing.notes,
     status,
-    b.contacted != null ? (b.contacted ? 1 : 0) : existing.contacted,
+    b.contacted ?? existing.contacted,
     flags.reminder_24,
     flags.reminder_2,
     flags.reminder_30,

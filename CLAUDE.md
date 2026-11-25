@@ -72,6 +72,7 @@ server.js            Express: estáticos /public, API /api/*, fallback SPA, sche
 src/db.js            Abre SQLite (carpeta `data/` o `INMOCITAS_DATA_DIR`), crea esquema, settings por defecto y semilla demo (solo si la tabla está vacía)
 src/mailer.js        getSettings(), sendMail(), plantillas HTML, .ics, notifyNewAppointment,
                      sendClientConfirmation, sendReminder, sendCallAlert, verify
+src/validation.js    validateAppointment(body, {partial}) → { ok, errors, values } y badRequest(res, errors)
 src/scheduler.js     tick() cada minuto: ventanas 24h/2h/30min (±6 min) y alerta de llamada a 26h
 src/routes/*.js      appointments (CRUD + complete/contacted), settings (+ prueba SMTP), backup (export/import JSON)
 public/index.html    Shell de la SPA (sidebar, topbar, modales)
@@ -115,6 +116,8 @@ Fechas y horas se guardan como **texto en hora local**; el scheduler compara con
   basta con editar una función.
 - **No inventar archivos ni endpoints** en el README: si cambias la estructura,
   actualiza README y esta guía en el mismo cambio.
+- **Validar siempre con `src/validation.js`** cualquier dato de cita que entre por
+  la API (incluido el futuro agente de IA): nunca insertar `req.body` directo.
 - **SQL siempre con parámetros** (`db.prepare(...).run(?)`). La única
   interpolación permitida es el nombre de columna en `scheduler.js`, que viene de
   la lista fija `WINDOWS`.
@@ -143,9 +146,8 @@ Cada punto es una tarea de una sesión. Marcar con `[x]` al terminar.
 - [ ] `git init` + `.gitignore` revisado + primer commit + subir a GitHub
       (`github.com/Medina2603`) con README y capturas (`../preview-*.png`).
 - [x] Reiniciar banderas de recordatorio al reprogramar una cita (bug §2.1).
-- [ ] Validación de entrada en la API: hoy `POST` solo exige cliente, fecha y hora,
-      y `PUT` no valida nada. Validar formato de fecha/hora, email y estado → 400
-      con mensaje claro.
+- [x] Validación de entrada en la API (`src/validation.js`): `POST`/`PUT` de citas
+      e importación de respaldos → 400 con `{ error, errors }`. Reglas en el README.
 
 ### Fase 1 — Calidad (sube puntos en entrevistas)
 - [ ] Tests con `node:test` + `supertest`: CRUD de citas y `scheduler.tick()` con reloj simulado.
