@@ -6,7 +6,7 @@ negocio y la persona de contacto, envía **recordatorios por correo** y avisa cu
 **llamar al cliente** antes de ir. Incluye un **asistente de IA con tool calling**
 para agendar y actualizar visitas escribiendo en lenguaje natural.
 
-![stack](https://img.shields.io/badge/Node.js-Express-1c2b4a) ![db](https://img.shields.io/badge/SQLite-better--sqlite3-16a34a) ![ia](https://img.shields.io/badge/IA-Ollama%20%7C%20OpenAI--compatible-7c3aed) ![tests](https://img.shields.io/badge/tests-77%20%2B%20eval%2019%2F19-2f6df6)
+![stack](https://img.shields.io/badge/Node.js-Express-1c2b4a) ![db](https://img.shields.io/badge/SQLite-better--sqlite3-16a34a) ![ia](https://img.shields.io/badge/IA-Ollama%20%7C%20OpenAI--compatible-7c3aed) ![tests](https://img.shields.io/badge/tests-85%20%2B%20eval%2019%2F19-2f6df6)
 
 ![Dashboard](docs/capturas/dashboard.jpg)
 
@@ -112,20 +112,52 @@ evaluación, ≈1,7 s por respuesta.
 
 ---
 
-## 🔐 Publicarla en internet
+## 🔐 Publicarla gratis: Render + Neon + Brevo + cron-job.org
 
-Antes de desplegar, define en el hosting:
+```
+cron-job.org ──cada 10 min──► GET /api/cron/tick ──► Render (web gratis, Node)
+                                                    │  SQL         │ HTTPS
+                                                    ▼              ▼
+                                         Neon (PostgreSQL)   Brevo (correo)
+```
 
-| Variable             | Para qué                                                             |
-| -------------------- | -------------------------------------------------------------------- |
-| `AUTH_PASSWORD`      | Activa el inicio de sesión (sin ella, cualquiera vería los datos)    |
-| `SESSION_SECRET`     | Firma la cookie de sesión (`openssl rand -hex 32`)                   |
-| `TRUST_PROXY=1`      | El hosting entrega HTTPS a través de un proxy (cookie `Secure`)      |
-| `TZ=America/Bogota`  | Las visitas se guardan en hora local; el servidor debe usar la misma |
-| `INMOCITAS_DATA_DIR` | Carpeta de un **disco persistente** para la base SQLite              |
-| `NO_OPEN=1`          | No intentar abrir un navegador en el servidor                        |
+- **Render gratis** duerme la app tras 15 min sin visitas y **bloquea SMTP**
+  (puertos 25/465/587). Por eso: cron-job.org la mantiene despierta y los correos
+  salen por la **API HTTPS de Brevo** (`MAIL_PROVIDER=brevo`).
+- **Neon gratis** cuenta horas de cómputo y apaga la base tras 5 min sin uso. El
+  programador de recordatorios guarda en memoria las visitas de los próximos días y
+  solo consulta la base al recargar (cambio de visita, cambio de día o cada 6 h) o al
+  marcar un aviso enviado: la base pasa casi todo el tiempo apagada.
+- La misma app usa **SQLite** en local y **PostgreSQL** si existe `DATABASE_URL`. Los
+  tests corren contra ambos motores en CI.
 
-El asistente queda apagado si no se define `AGENT_ENABLED=1`.
+### Pasos
+
+1. **Neon** → proyecto nuevo (región `AWS us-east-1` o la más cercana) → copia la
+   _connection string_ (`postgres://…?sslmode=require`).
+2. **Brevo** → _Senders_: agrega y verifica el correo del negocio → _SMTP & API_ →
+   crea una **API key**.
+3. **Render** → _New → Blueprint_ → este repositorio (usa `render.yaml`). Completa
+   `DATABASE_URL`, `AUTH_PASSWORD`, `BREVO_API_KEY` y `MAIL_FROM`. `SESSION_SECRET` y
+   `CRON_SECRET` se generan solos. El esquema se crea al primer arranque.
+4. **cron-job.org** → nuevo cron cada **10 minutos** a
+   `https://<tu-app>.onrender.com/api/cron/tick?key=<CRON_SECRET>`.
+5. Entra con `AUTH_PASSWORD`, abre **Configuración**, escribe el correo del negocio y
+   pulsa **Enviar correo de prueba**.
+
+| Variable                     | Para qué                                                  |
+| ---------------------------- | --------------------------------------------------------- |
+| `DATABASE_URL`               | PostgreSQL (Neon). Sin ella, SQLite local                 |
+| `AUTH_PASSWORD`              | Inicio de sesión (sin ella, cualquiera vería los datos)   |
+| `SESSION_SECRET`             | Firma la cookie de sesión                                 |
+| `CRON_SECRET`                | Clave de `/api/cron/tick`                                 |
+| `MAIL_PROVIDER=brevo`        | Correo por API HTTPS                                      |
+| `BREVO_API_KEY`, `MAIL_FROM` | Credencial de Brevo y remitente verificado                |
+| `TZ=America/Bogota`          | Las visitas se guardan en hora local                      |
+| `TRUST_PROXY=1`, `NO_OPEN=1` | Detrás del proxy HTTPS; no abrir navegador en el servidor |
+| `SEED_DEMO=0`                | No crear visitas de ejemplo en producción                 |
+
+El asistente de IA queda apagado en producción (no se define `AGENT_ENABLED`).
 
 ---
 
@@ -142,12 +174,13 @@ El asistente queda apagado si no se define `AGENT_ENABLED=1`.
 | GET / PUT       | `/api/settings`                     | Configuración (la contraseña sale enmascarada) |
 | POST            | `/api/settings/test`                | Correo de prueba                               |
 | GET / POST      | `/api/backup/export`, `/import`     | Respaldo JSON                                  |
+| GET             | `/api/cron/tick?key=…`              | Revisión de recordatorios (cron externo)       |
 | GET             | `/api/agent/status`                 | Estado del asistente                           |
 | POST            | `/api/agent/chat`                   | Turno del asistente                            |
 | POST            | `/api/agent/actions/:id/confirm`    | Ejecutar la acción propuesta                   |
 | POST            | `/api/agent/actions/:id/cancel`     | Descartarla                                    |
 
-Con `AUTH_PASSWORD` definida, todo salvo salud y sesión responde `401` sin sesión.
+Con `AUTH_PASSWORD` definida, todo salvo salud, sesión y cron responde `401` sin sesión.
 
 **Validación.** Crear o editar una visita responde `400` con
 `{ "error": "mensaje", "errors": { "campo": "mensaje" } }` si falta la fecha, la hora o
@@ -162,21 +195,23 @@ inválidas y en modo **reemplazar** se rechaza el archivo completo sin borrar na
 ## 🗂️ Estructura
 
 ```
-server.js                 Arranque: lee .env, listen, scheduler, abre el navegador
+server.js                 Arranque: lee .env, espera la base, listen, scheduler
+render.yaml               Blueprint de Render (servicio web gratis)
 src/
 ├── app.js                App de Express sin listen (rutas, estáticos, sesión)
 ├── auth.js               Inicio de sesión con contraseña (cookie firmada HMAC)
-├── db.js                 SQLite: esquema, migraciones, semilla de demostración
+├── db.js                 SQLite o PostgreSQL (DATABASE_URL) con la misma interfaz async
+├── demo-data.js          Visitas de demostración
 ├── validation.js         Validación y normalización de una visita
-├── services/appointments.js   Operaciones de visitas (las usan la API y el agente)
-├── mailer.js             Nodemailer + Gmail, plantillas, .ics
-├── scheduler.js          Recordatorios y alerta de llamada (node-cron, cada minuto)
+├── services/            appointments (visitas) y settings (ajustes con caché)
+├── mailer.js             Gmail SMTP o Brevo (HTTPS), plantillas, .ics
+├── scheduler.js          Recordatorios con copia en memoria (node-cron + /api/cron/tick)
 ├── agent/                Asistente: config, cliente LLM, fechas, herramientas, bucle
-└── routes/               appointments, settings, backup, agent
+└── routes/               appointments, settings, backup, agent, cron
 public/                   SPA en HTML + JS + CSS (index.html, login.html, js/, css/)
 tests/                    node:test + supertest; agent.eval.js evalúa el modelo real
 docs/capturas/            Capturas del README
-.github/workflows/ci.yml  Lint y tests en Node 20, 22 y 24
+.github/workflows/ci.yml  Lint y tests en Node 20/22/24 y tests contra PostgreSQL
 ```
 
 ---
@@ -184,7 +219,8 @@ docs/capturas/            Capturas del README
 ## 🧪 Desarrollo
 
 ```bash
-npm test             # 77 pruebas: base SQLite temporal, correo y modelo simulados
+npm test             # 85 pruebas: SQLite temporal, correo y modelo simulados
+TEST_DATABASE_URL=postgres://… npm test   # las mismas pruebas contra PostgreSQL
 npm run lint         # ESLint + Prettier
 npm run format       # aplica el formato
 npm run eval:agent   # evaluación con el modelo real (requiere ollama serve)
@@ -195,7 +231,7 @@ Para pruebas manuales sin tocar la base real:
 
 ## 🛠️ Tecnologías
 
-Node.js · Express · SQLite (better-sqlite3) · Nodemailer · node-cron ·
+Node.js · Express · SQLite (better-sqlite3) · PostgreSQL (pg, Neon) · Nodemailer · Brevo · node-cron ·
 JavaScript sin framework · Tailwind CSS · Ollama / APIs compatibles con OpenAI ·
 node:test · supertest · ESLint · Prettier · GitHub Actions.
 

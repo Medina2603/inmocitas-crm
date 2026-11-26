@@ -12,36 +12,25 @@ Idioma del proyecto: **español** (UI, comentarios, commits, mensajes al usuario
 
 ### Estado de git
 
-- `main` (= `origin/main`): Fases 0 y 1.
-- `feat/visitas-comerciales` (local, **sin unir ni subir**): contiene todo lo de
-  Codex (`chore/actualizar-dependencias`, `refactor/capa-de-datos`,
-  `docs/proveedor-agente-local`) más:
-  - reenfoque a **visitas comerciales** (campo `business_name`, textos, correos);
-  - vista para **celular**;
-  - **asistente de IA** con tool calling (Ollama), guardrails y evaluación;
-  - **inicio de sesión** con contraseña (`AUTH_PASSWORD`);
-  - README y capturas nuevas.
-- Verificación: 77 pruebas, lint en verde, `npm run eval:agent` 19/19 con
-  `qwen3:4b-instruct-2507-q4_K_M`. UI revisada en navegador (escritorio y 390 px).
+- `main` (= `origin/main`): visitas comerciales, asistente de IA, login (todo lo anterior).
+- `feat/postgres-render` (subida, **sin unir**): soporte PostgreSQL (Neon), correo por
+  Brevo, programador con copia en memoria, `/api/cron/tick`, `render.yaml`, job de CI
+  con Postgres. 85 pruebas en SQLite y en Postgres; eval del asistente 19/19 en ambos.
 - Antes de cualquier tarea: `git status`, `git branch -a`, `npm test`, `npm run lint`.
+- Postgres local para pruebas: `docker run -d --name visitas-pg -e POSTGRES_PASSWORD=postgres
+-e POSTGRES_DB=visitas_test -p 55432:5432 postgres:17-alpine` y
+  `TEST_DATABASE_URL=postgres://postgres:postgres@localhost:55432/visitas_test npm test`.
 
 ### Tareas pendientes, en orden
 
-1. **Unir `feat/visitas-comerciales` a `main` y subirla** (solo con aprobación de
-   Nicolás). Las ramas de Codex quedan contenidas en ella.
-2. **Despliegue para el hermano de Nicolás** (asesor comercial que usa la app desde
-   el celular). Decisiones pendientes con Nicolás: hosting gratuito y persistencia.
-   Requisitos que el hosting debe cumplir:
-   - disco **persistente** para SQLite (`INMOCITAS_DATA_DIR`) o migrar la base;
-   - proceso **siempre encendido** (el scheduler corre cada minuto: si el hosting
-     “duerme” la app, no salen recordatorios);
-   - salida SMTP a Gmail (puerto 465/587). Algunos planes gratis la bloquean: en ese
-     caso, enviar con una API de correo por HTTPS;
-   - variables: `AUTH_PASSWORD`, `SESSION_SECRET`, `TRUST_PROXY=1`,
-     `TZ=America/Bogota`, `NO_OPEN=1`. Sin `AGENT_ENABLED` (el asistente se queda
-     solo en local).
-3. Configurar en la app desplegada el **correo del negocio** (Gmail con contraseña
-   de aplicación) y enviar un correo de prueba.
+1. Unir `feat/postgres-render` a `main` (con aprobación de Nicolás).
+2. Despliegue (cuentas NUEVAS, separadas de la otra app de Nicolás): Neon (proyecto
+   nuevo), Brevo (verificar el correo del negocio como remitente), Render (Blueprint con
+   `render.yaml`), cron-job.org cada 10 min a `/api/cron/tick?key=CRON_SECRET`.
+   Pasos detallados en el README. Las credenciales las pone Nicolás en Render; nunca en
+   el chat ni en git.
+3. Probar en producción: login, crear visita, correo de prueba, revisar en Neon que el
+   cómputo no quede encendido todo el día.
 
 ### Lecciones de las sesiones anteriores
 
@@ -57,6 +46,9 @@ Idioma del proyecto: **español** (UI, comentarios, commits, mensajes al usuario
 - Los modelos pequeños fallan encadenando herramientas, inventan fechas y arrastran
   nombres de mensajes anteriores: por eso los guardrails viven en el **servidor**
   (ver §6). Cualquier cambio al prompt o a las herramientas: correr `npm run eval:agent`.
+- Render gratis bloquea SMTP (25/465/587) desde sept. 2025: en producción, Brevo por HTTPS.
+- Neon gratis: 100 CU-h/mes por proyecto y suspensión tras 5 min sin uso. Consultar la
+  base cada minuto la mantendría encendida (~180 CU-h): el scheduler usa copia en memoria.
 - `npm run lint` incluye `prettier --check`: correr `npm run format` antes de commitear.
 - GitHub tuvo errores 502 al crear el repo; si `gh` falla, reintentar con pausa.
 
@@ -96,8 +88,8 @@ Usuario real: el hermano de Nicolás, desde el celular. Dueño: Nicolás Medina
 | Capa          | Tecnología                                                                     |
 | ------------- | ------------------------------------------------------------------------------ |
 | Backend       | Node.js ≥ 20, Express 4 (CommonJS)                                             |
-| Base de datos | SQLite vía `better-sqlite3` (síncrono), WAL, migraciones simples en `db.js`    |
-| Correo        | Nodemailer 10 + Gmail SMTP (contraseña de aplicación)                          |
+| Base de datos | SQLite (local) o PostgreSQL con `DATABASE_URL` (Neon); interfaz async común    |
+| Correo        | Gmail SMTP (local) o Brevo por HTTPS (`MAIL_PROVIDER=brevo`, producción)       |
 | Tareas        | `node-cron` 4, cada minuto                                                     |
 | IA            | Ollama (API nativa) o API compatible con OpenAI, vía `fetch` (sin SDK)         |
 | Frontend      | SPA en HTML + JS sin framework + Tailwind por CDN + `public/css/styles.css`    |
@@ -135,11 +127,13 @@ Variables: ver `.env.example`.
 server.js               lee .env, app.listen(), scheduler.start(), abre navegador (salvo NO_OPEN=1)
 src/app.js              Express: estáticos, /api/auth, requireAuth, rutas, JSON inválido → 400
 src/auth.js             AUTH_PASSWORD → cookie httpOnly firmada (HMAC), límite de intentos
-src/db.js               esquema, migración business_name, tabla agent_logs, settings, semilla demo
+src/db.js               adaptador SQLite/PostgreSQL: all/get/run/tx, esquema, migraciones, semilla
+src/services/settings.js  ajustes con caché en memoria (eventos `changed`)
 src/validation.js       validateAppointment(body, {partial}) → { ok, errors, values }
 src/services/appointments.js   list/get/create/update/remove/complete/setContacted/findClients
 src/mailer.js           sendMail (nunca lanza), notifyCreated, sendReminder, sendCallAlert, .ics, escapeHtml
-src/scheduler.js        tick(): ventanas 24h/2h/30min (±6 min) y alerta de llamada a 26h
+src/scheduler.js        tick(): copia en memoria de visitas próximas; ventanas 24h/2h/30min y llamada a 26h
+src/routes/cron.js      GET /api/cron/tick?key=CRON_SECRET (cron externo, sin sesión)
 src/agent/config.js     variables AGENT_* (apagado por defecto)
 src/agent/llm.js        createLlm(): Ollama /api/chat o /chat/completions; ping()
 src/agent/dates.js      tabla de fechas para el prompt; human() → "lunes 30 de noviembre, 3:00 p. m."
@@ -180,7 +174,9 @@ Ver tabla en el README. Errores de validación:
 - Si cambias estructura o endpoints, actualiza README y esta guía en el mismo cambio.
 - **Validar siempre con `src/validation.js`** (o a través del servicio) todo dato de
   visita que entre por la API o por el agente.
-- **SQL siempre con parámetros**. La única interpolación permitida es el nombre de
+- **SQL siempre con parámetros** (`?`), en dialecto común a SQLite y PostgreSQL
+  (`RETURNING`, `ON CONFLICT`, `LOWER … LIKE … ESCAPE`); sin funciones de un solo motor.
+  Las marcas de tiempo las pone la app (`db.nowLocal()`). La única interpolación permitida es el nombre de
   columna en `scheduler.js` (lista fija `WINDOWS`).
 - `mailer.sendMail` nunca lanza. Todo dato del usuario que vaya a HTML de correo pasa
   por `escapeHtml` (la función `row` ya lo hace).

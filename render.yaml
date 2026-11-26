@@ -1,0 +1,37 @@
+# Blueprint de Render: crea el servicio web con su configuración.
+# En Render: New → Blueprint → elige este repositorio.
+# Los valores con `sync: false` se piden al crear (no se guardan en git).
+services:
+  - type: web
+    name: visitas-crm
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: TZ
+        value: America/Bogota
+      - key: NO_OPEN
+        value: '1'
+      - key: TRUST_PROXY
+        value: '1'
+      - key: SEED_DEMO
+        value: '0'
+      - key: MAIL_PROVIDER
+        value: brevo
+      - key: DATABASE_URL # cadena de conexión de Neon (con ?sslmode=require)
+        sync: false
+      - key: AUTH_PASSWORD # contraseña para entrar a la app
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: CRON_SECRET # clave para /api/cron/tick (cron-job.org)
+        generateValue: true
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM # remitente verificado en Brevo (el correo del negocio)
+        sync: false
