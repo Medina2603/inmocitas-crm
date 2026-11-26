@@ -9,7 +9,7 @@ const app = require('../src/app');
 const auth = require('../src/auth');
 
 after(() => h.cleanup());
-afterEach(() => {
+afterEach(async () => {
   delete process.env.AUTH_PASSWORD;
   delete process.env.SESSION_SECRET;
   auth._attempts.clear();

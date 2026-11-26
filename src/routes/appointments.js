@@ -21,17 +21,17 @@ function handle(handler) {
 
 router.get(
   '/',
-  handle((_req, res) => res.json(appointments.list()))
+  handle(async (_req, res) => res.json(await appointments.list()))
 );
 router.get(
   '/:id',
-  handle((req, res) => res.json(appointments.get(req.params.id)))
+  handle(async (req, res) => res.json(await appointments.get(req.params.id)))
 );
 
 router.post(
   '/',
   handle(async (req, res) => {
-    const created = appointments.create(req.body);
+    const created = await appointments.create(req.body);
     const { mail, clientMail } = await mailer.notifyCreated(created);
     res.status(201).json({ appointment: created, mail, clientMail });
   })
@@ -39,22 +39,22 @@ router.post(
 
 router.put(
   '/:id',
-  handle((req, res) => res.json(appointments.update(req.params.id, req.body)))
+  handle(async (req, res) => res.json(await appointments.update(req.params.id, req.body)))
 );
 router.patch(
   '/:id/complete',
-  handle((req, res) => res.json(appointments.complete(req.params.id)))
+  handle(async (req, res) => res.json(await appointments.complete(req.params.id)))
 );
 router.patch(
   '/:id/contacted',
-  handle((req, res) => {
+  handle(async (req, res) => {
     // La ruta conserva la conversión histórica del campo a booleano.
-    res.json(appointments.setContacted(req.params.id, Boolean(req.body?.contacted)));
+    res.json(await appointments.setContacted(req.params.id, Boolean(req.body?.contacted)));
   })
 );
 router.delete(
   '/:id',
-  handle((req, res) => res.json(appointments.remove(req.params.id)))
+  handle(async (req, res) => res.json(await appointments.remove(req.params.id)))
 );
 
 module.exports = router;

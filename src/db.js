@@ -1,88 +1,82 @@
 /**
- * db.js
- * ---------------------------------------------------------------------------
- * Capa de persistencia local con SQLite (better-sqlite3).
+ * db.js — Acceso a datos con dos motores y la misma interfaz asíncrona.
  *
- * La base de datos vive como un archivo físico en /data/inmocitas.db.
- * Nada se borra al cerrar el programa: el archivo permanece en disco.
- * Solo el usuario elimina citas (endpoint DELETE explícito).
- * ---------------------------------------------------------------------------
+ *  · SQLite (better-sqlite3): por defecto, archivo data/inmocitas.db
+ *    (o INMOCITAS_DATA_DIR). Ideal para uso local y para las pruebas.
+ *  · PostgreSQL (pg): si existe DATABASE_URL (p. ej. Neon en producción).
+ *
+ * Interfaz:
+ *   await db.ready                 esquema, migraciones, ajustes y semilla listos
+ *   await db.all(sql, params)      → filas
+ *   await db.get(sql, params)      → primera fila o undefined
+ *   await db.run(sql, params)      → { changes }
+ *   await db.tx(async (t) => …)    transacción; `t` tiene all/get/run
+ *   await db.close()
+ *   db.kind                        'sqlite' | 'postgres'
+ *
+ * El SQL se escribe con `?` y en un dialecto común (RETURNING, ON CONFLICT,
+ * LOWER, LIKE). Fechas y horas son TEXTO en hora local; las marcas de tiempo
+ * las pone la app con nowLocal(), no el motor.
  */
 const path = require('path');
 const fs = require('fs');
-const Database = require('better-sqlite3');
+const { demoAppointments } = require('./demo-data');
 
-// Carpeta donde se guarda el archivo .db (se crea si no existe).
-// INMOCITAS_DATA_DIR permite usar otra carpeta (p. ej. una temporal en pruebas)
-// sin tocar la base real en /data.
-const DATA_DIR = process.env.INMOCITAS_DATA_DIR
-  ? path.resolve(process.env.INMOCITAS_DATA_DIR)
-  : path.join(__dirname, '..', 'data');
-if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+const pad = (n) => String(n).padStart(2, '0');
+/** "YYYY-MM-DD HH:MM:SS" en hora local del servidor (TZ). */
+function nowLocal(d = new Date()) {
+  return (
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
+    `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  );
+}
 
-const DB_PATH = path.join(DATA_DIR, 'inmocitas.db');
-const db = new Database(DB_PATH);
-
-// Mejor concurrencia/seguridad para una app local
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
-
-/* ----------------------------- ESQUEMA ----------------------------------- */
-db.exec(`
-  CREATE TABLE IF NOT EXISTS appointments (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    client_name   TEXT    NOT NULL,           -- persona de contacto
-    business_name TEXT    DEFAULT '',         -- negocio que se visita
+/* ------------------------------- Esquema -------------------------------- */
+const COLUMNS = `
+    client_name   TEXT    NOT NULL,
+    business_name TEXT    DEFAULT '',
     phone         TEXT    DEFAULT '',
     email         TEXT    DEFAULT '',
     address       TEXT    DEFAULT '',
-    date          TEXT    NOT NULL,           -- YYYY-MM-DD
-    time          TEXT    NOT NULL,           -- HH:MM (24h)
+    date          TEXT    NOT NULL,
+    time          TEXT    NOT NULL,
     notes         TEXT    DEFAULT '',
-    status        TEXT    DEFAULT 'pendiente',-- pendiente|confirmada|completada|cancelada
-    contacted     INTEGER DEFAULT 0,          -- 0 = no contactado, 1 = contactado
+    status        TEXT    DEFAULT 'pendiente',
+    contacted     INTEGER DEFAULT 0,
     reminder_24   INTEGER DEFAULT 0,
     reminder_2    INTEGER DEFAULT 0,
     reminder_30   INTEGER DEFAULT 0,
     call_alert    INTEGER DEFAULT 0,
-    created_at    TEXT    DEFAULT (datetime('now','localtime')),
-    updated_at    TEXT    DEFAULT (datetime('now','localtime'))
-  );
+    created_at    TEXT    DEFAULT '',
+    updated_at    TEXT    DEFAULT ''`;
 
-  CREATE TABLE IF NOT EXISTS settings (
-    key   TEXT PRIMARY KEY,
-    value TEXT DEFAULT ''
-  );
-
-  -- Registro de cada turno del asistente de IA (auditoría y métricas)
-  CREATE TABLE IF NOT EXISTS agent_logs (
-    id                INTEGER PRIMARY KEY AUTOINCREMENT,
-    created_at        TEXT    DEFAULT (datetime('now','localtime')),
+const LOG_COLUMNS = `
+    created_at        TEXT    DEFAULT '',
     provider          TEXT    DEFAULT '',
     model             TEXT    DEFAULT '',
     user_message      TEXT    DEFAULT '',
     reply             TEXT    DEFAULT '',
-    tool_calls        TEXT    DEFAULT '[]', -- JSON: [{ name, args, ok, error? }]
-    pending_action    TEXT    DEFAULT '',   -- resumen de la acción propuesta, si hubo
+    tool_calls        TEXT    DEFAULT '[]',
+    pending_action    TEXT    DEFAULT '',
     prompt_tokens     INTEGER DEFAULT 0,
     completion_tokens INTEGER DEFAULT 0,
     duration_ms       INTEGER DEFAULT 0,
-    error             TEXT    DEFAULT ''
-  );
-`);
+    error             TEXT    DEFAULT ''`;
 
-/* ----------------------------- MIGRACIONES -------------------------------- */
-// Bases creadas antes de existir una columna: se agrega sin perder datos.
-const columns = db
-  .prepare('PRAGMA table_info(appointments)')
-  .all()
-  .map((c) => c.name);
-if (!columns.includes('business_name')) {
-  db.exec("ALTER TABLE appointments ADD COLUMN business_name TEXT DEFAULT ''");
+function schema(kind) {
+  const id =
+    kind === 'postgres'
+      ? 'id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY'
+      : 'id INTEGER PRIMARY KEY AUTOINCREMENT';
+  return [
+    `CREATE TABLE IF NOT EXISTS appointments (${id}, ${COLUMNS})`,
+    "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT DEFAULT '')",
+    `CREATE TABLE IF NOT EXISTS agent_logs (${id}, ${LOG_COLUMNS})`,
+    'CREATE INDEX IF NOT EXISTS appointments_date ON appointments (date, time)',
+  ];
 }
 
-/* --------------------------- VALORES POR DEFECTO -------------------------- */
-const defaultSettings = {
+const DEFAULT_SETTINGS = {
   advisor_name: 'Asesor comercial',
   advisor_email: '',
   advisor_phone: '',
@@ -91,114 +85,159 @@ const defaultSettings = {
   notify_on_create: '1',
   reminders_enabled: '1',
 };
-const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
-for (const [k, v] of Object.entries(defaultSettings)) insertSetting.run(k, v);
 
-/* --------------------------- SEMILLA DE DEMO ------------------------------ */
-// Solo en el primer arranque (tabla vacía). Datos de ejemplo para que el
-// dashboard se vea poblado desde el minuto cero.
-const count = db.prepare('SELECT COUNT(*) AS n FROM appointments').get().n;
-if (count === 0) {
-  const pad = (n) => String(n).padStart(2, '0');
-  const dStr = (offsetDays) => {
-    const d = new Date();
-    d.setDate(d.getDate() + offsetDays);
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/* ------------------------------- SQLite --------------------------------- */
+function sqliteAdapter() {
+  const Database = require('better-sqlite3');
+  const dir = process.env.INMOCITAS_DATA_DIR
+    ? path.resolve(process.env.INMOCITAS_DATA_DIR)
+    : path.join(__dirname, '..', 'data');
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const conn = new Database(path.join(dir, 'inmocitas.db'));
+  conn.pragma('journal_mode = WAL');
+
+  const q = {
+    all: async (sql, params = []) => conn.prepare(sql).all(...params),
+    get: async (sql, params = []) => conn.prepare(sql).get(...params),
+    run: async (sql, params = []) => ({ changes: conn.prepare(sql).run(...params).changes }),
   };
-  const seed = db.prepare(`
-    INSERT INTO appointments
-      (client_name, business_name, phone, email, address, date, time, notes, status, contacted)
-    VALUES (@client_name,@business_name,@phone,@email,@address,@date,@time,@notes,@status,@contacted)
-  `);
-  const rows = [
-    {
-      client_name: 'María Fernanda Gómez',
-      business_name: 'Panadería La Espiga',
-      phone: '+57 310 555 0182',
-      email: 'maria.gomez@example.com',
-      address: 'Cra. 7 #71-21, Local 2, Bogotá',
-      date: dStr(0),
-      time: '10:30',
-      notes: 'Usa caja registradora manual. Interesada en inventario y facturación electrónica.',
-      status: 'confirmada',
-      contacted: 1,
+  return {
+    kind: 'sqlite',
+    ...q,
+    exec: async (sql) => conn.exec(sql),
+    columns: async (table) =>
+      conn
+        .prepare(`PRAGMA table_info(${table})`)
+        .all()
+        .map((c) => c.name),
+    // Las operaciones de SQLite son síncronas: dentro de fn no se intercalan
+    // otras peticiones mientras no haya E/S real de por medio.
+    async tx(fn) {
+      conn.exec('BEGIN');
+      try {
+        const out = await fn(q);
+        conn.exec('COMMIT');
+        return out;
+      } catch (e) {
+        conn.exec('ROLLBACK');
+        throw e;
+      }
     },
-    {
-      client_name: 'Carlos Ramírez',
-      business_name: 'Ferretería El Tornillo',
-      phone: '+57 320 555 7741',
-      email: 'carlos.ramirez@example.com',
-      address: 'Calle 100 #11-60, Local 5, Bogotá',
-      date: dStr(0),
-      time: '15:00',
-      notes: 'Primera visita. Llevar demo del módulo de inventario.',
-      status: 'pendiente',
-      contacted: 0,
-    },
-    {
-      client_name: 'Laura Jiménez',
-      business_name: 'Restaurante Sazón Criollo',
-      phone: '+57 315 555 2290',
-      email: 'laura.jimenez@example.com',
-      address: 'Av. 19 #120-71, Bogotá',
-      date: dStr(1),
-      time: '09:00',
-      notes: 'Segunda visita: quiere ver comandas en tablet y cierre de caja.',
-      status: 'confirmada',
-      contacted: 1,
-    },
-    {
-      client_name: 'Andrés Torres',
-      business_name: 'Droguería Salud Total',
-      phone: '+57 301 555 8810',
-      email: 'andres.torres@example.com',
-      address: 'Cra. 15 #93-75, Bogotá',
-      date: dStr(2),
-      time: '11:00',
-      notes: 'Tiene 3 sedes. Preguntar por licencias multi-sucursal.',
-      status: 'pendiente',
-      contacted: 0,
-    },
-    {
-      client_name: 'Diana Castaño',
-      business_name: 'Boutique Aurora',
-      phone: '+57 312 555 4455',
-      email: 'diana.castano@example.com',
-      address: 'Calle 26 #68-35, Local 14, Bogotá',
-      date: dStr(4),
-      time: '16:30',
-      notes: 'Esperando aprobación del socio para la propuesta.',
-      status: 'pendiente',
-      contacted: 1,
-    },
-    {
-      client_name: 'Julián Mejía',
-      business_name: 'Papelería Mundo Escolar',
-      phone: '+57 318 555 9032',
-      email: 'julian.mejia@example.com',
-      address: 'Cra. 11 #82-01, Bogotá',
-      date: dStr(-2),
-      time: '14:00',
-      notes: 'Cierre exitoso. Firmó plan anual.',
-      status: 'completada',
-      contacted: 1,
-    },
-    {
-      client_name: 'Paola Rincón',
-      business_name: 'Minimercado Don Pepe',
-      phone: '+57 304 555 1188',
-      email: 'paola.rincon@example.com',
-      address: 'Calle 53 #25-40, Bogotá',
-      date: dStr(-5),
-      time: '10:00',
-      notes: 'El local estaba cerrado. Reagendar.',
-      status: 'cancelada',
-      contacted: 1,
-    },
-  ];
-  const tx = db.transaction((items) => items.forEach((r) => seed.run(r)));
-  tx(rows);
-  console.log('  ✓ Base de datos creada y poblada con citas de ejemplo.');
+    close: async () => conn.close(),
+  };
 }
+
+/* ------------------------------ PostgreSQL ------------------------------ */
+/** Convierte `?` en $1, $2… (el SQL de la app no usa `?` dentro de textos). */
+const toPg = (sql) => {
+  let n = 0;
+  return sql.replace(/\?/g, () => `$${++n}`);
+};
+
+function postgresAdapter(url) {
+  const { Pool, types } = require('pg');
+  // COUNT y BIGINT llegan como texto por defecto: aquí como número.
+  types.setTypeParser(20, (v) => Number(v));
+  const pool = new Pool({
+    connectionString: url,
+    max: Number(process.env.PG_POOL_MAX) || 5,
+    // Neon apaga la base tras unos minutos sin uso: no retener conexiones ociosas
+    idleTimeoutMillis: 30000,
+    ...(process.env.PG_SCHEMA && { options: `-c search_path=${process.env.PG_SCHEMA}` }),
+  });
+
+  const make = (client) => ({
+    all: async (sql, params = []) => (await client.query(toPg(sql), params)).rows,
+    get: async (sql, params = []) => (await client.query(toPg(sql), params)).rows[0],
+    run: async (sql, params = []) => ({
+      changes: (await client.query(toPg(sql), params)).rowCount,
+    }),
+  });
+  return {
+    kind: 'postgres',
+    ...make(pool),
+    exec: async (sql) => pool.query(sql),
+    columns: async (table) =>
+      (
+        await pool.query(
+          'SELECT column_name FROM information_schema.columns WHERE table_name = $1 AND table_schema = current_schema()',
+          [table]
+        )
+      ).rows.map((r) => r.column_name),
+    async tx(fn) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const out = await fn(make(client));
+        await client.query('COMMIT');
+        return out;
+      } catch (e) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw e;
+      } finally {
+        client.release();
+      }
+    },
+    close: () => pool.end(),
+  };
+}
+
+/* ------------------------------ Arranque -------------------------------- */
+async function init(db) {
+  if (db.kind === 'postgres' && process.env.PG_SCHEMA) {
+    await db.exec(`CREATE SCHEMA IF NOT EXISTS ${process.env.PG_SCHEMA}`);
+  }
+  for (const stmt of schema(db.kind)) await db.exec(stmt);
+
+  // Migraciones: columnas que no existían en bases antiguas
+  if (!(await db.columns('appointments')).includes('business_name')) {
+    await db.exec("ALTER TABLE appointments ADD COLUMN business_name TEXT DEFAULT ''");
+  }
+
+  for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
+    await db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING', [
+      k,
+      v,
+    ]);
+  }
+
+  // Semilla de demostración: solo en una base vacía. Por defecto activa en
+  // SQLite (local) y apagada en PostgreSQL (producción).
+  const seedDemo = process.env.SEED_DEMO ?? (db.kind === 'sqlite' ? '1' : '0');
+  const { n } = await db.get('SELECT CAST(COUNT(*) AS INTEGER) AS n FROM appointments');
+  if (n === 0 && seedDemo === '1') {
+    const now = nowLocal();
+    await db.tx(async (t) => {
+      for (const r of demoAppointments()) {
+        await t.run(
+          `INSERT INTO appointments
+            (client_name, business_name, phone, email, address, date, time, notes, status,
+             contacted, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+          [
+            r.client_name,
+            r.business_name,
+            r.phone,
+            r.email,
+            r.address,
+            r.date,
+            r.time,
+            r.notes,
+            r.status,
+            r.contacted,
+            now,
+            now,
+          ]
+        );
+      }
+    });
+    console.log('  ✓ Base de datos creada y poblada con visitas de ejemplo.');
+  }
+}
+
+const db = process.env.DATABASE_URL ? postgresAdapter(process.env.DATABASE_URL) : sqliteAdapter();
+db.nowLocal = nowLocal;
+db.ready = init(db);
+db.ready.catch((e) => console.error('  ✖ No se pudo preparar la base de datos:', e.message));
 
 module.exports = db;

@@ -43,9 +43,9 @@ describe('CRUD de citas', () => {
   });
 
   test('lista ordenada por fecha y hora', async () => {
-    h.insertAppointment({ client_name: 'C', date: '2030-01-02', time: '09:00' });
-    h.insertAppointment({ client_name: 'A', date: '2030-01-01', time: '18:00' });
-    h.insertAppointment({ client_name: 'B', date: '2030-01-02', time: '08:00' });
+    await h.insertAppointment({ client_name: 'C', date: '2030-01-02', time: '09:00' });
+    await h.insertAppointment({ client_name: 'A', date: '2030-01-01', time: '18:00' });
+    await h.insertAppointment({ client_name: 'B', date: '2030-01-02', time: '08:00' });
     const res = await request(app).get('/api/appointments').expect(200);
     assert.deepEqual(
       res.body.map((a) => a.client_name),
@@ -62,7 +62,7 @@ describe('CRUD de citas', () => {
   });
 
   test('PATCH complete y contacted', async () => {
-    const a = h.insertAppointment({});
+    const a = await h.insertAppointment({});
     const c = await request(app).patch(`/api/appointments/${a.id}/complete`).expect(200);
     assert.equal(c.body.status, 'completada');
     const k = await request(app)
@@ -92,7 +92,7 @@ describe('Validación en la API', () => {
   });
 
   test('PUT inválido → 400 y la cita no cambia', async () => {
-    const a = h.insertAppointment({ time: '10:00' });
+    const a = await h.insertAppointment({ time: '10:00' });
     await request(app).put(`/api/appointments/${a.id}`).send({ time: '10:00 am' }).expect(400);
     await request(app).put(`/api/appointments/${a.id}`).send({ status: 'borrada' }).expect(400);
     await request(app).put(`/api/appointments/${a.id}`).send({ client_name: '   ' }).expect(400);
@@ -120,15 +120,14 @@ describe('Reprogramar reinicia los avisos (bug §2.1)', () => {
     call_alert: r.call_alert,
   });
   const markSent = (id) =>
-    h.db
-      .prepare(
-        'UPDATE appointments SET reminder_24=1, reminder_2=1, reminder_30=1, call_alert=1 WHERE id=?'
-      )
-      .run(id);
+    h.run(
+      'UPDATE appointments SET reminder_24=1, reminder_2=1, reminder_30=1, call_alert=1 WHERE id=?',
+      [id]
+    );
 
   test('cambiar la hora pone las banderas en 0', async () => {
-    const a = h.insertAppointment({});
-    markSent(a.id);
+    const a = await h.insertAppointment({});
+    await markSent(a.id);
     const res = await request(app)
       .put(`/api/appointments/${a.id}`)
       .send({ time: '17:45' })
@@ -142,8 +141,8 @@ describe('Reprogramar reinicia los avisos (bug §2.1)', () => {
   });
 
   test('cambiar la fecha pone las banderas en 0', async () => {
-    const a = h.insertAppointment({});
-    markSent(a.id);
+    const a = await h.insertAppointment({});
+    await markSent(a.id);
     const res = await request(app)
       .put(`/api/appointments/${a.id}`)
       .send({ date: '2030-02-01' })
@@ -157,8 +156,8 @@ describe('Reprogramar reinicia los avisos (bug §2.1)', () => {
   });
 
   test('editar otros campos o reenviar la misma fecha/hora las conserva', async () => {
-    const a = h.insertAppointment({});
-    markSent(a.id);
+    const a = await h.insertAppointment({});
+    await markSent(a.id);
     let res = await request(app).put(`/api/appointments/${a.id}`).send({ notes: 'x' }).expect(200);
     assert.deepEqual(flags(res.body), sent);
     res = await request(app)
@@ -171,8 +170,8 @@ describe('Reprogramar reinicia los avisos (bug §2.1)', () => {
 
 describe('Respaldo', () => {
   test('exportar y reimportar (reemplazar) conserva las citas', async () => {
-    h.insertAppointment({ client_name: 'Uno' });
-    h.insertAppointment({ client_name: 'Dos', status: 'confirmada', contacted: 1 });
+    await h.insertAppointment({ client_name: 'Uno' });
+    await h.insertAppointment({ client_name: 'Dos', status: 'confirmada', contacted: 1 });
     const exp = await request(app).get('/api/backup/export').expect(200);
     const appointments = JSON.parse(exp.text).appointments;
     const imp = await request(app)
@@ -201,7 +200,7 @@ describe('Respaldo', () => {
   });
 
   test('reemplazar con una cita inválida no borra nada', async () => {
-    h.insertAppointment({ client_name: 'Existente' });
+    await h.insertAppointment({ client_name: 'Existente' });
     await request(app)
       .post('/api/backup/import')
       .send({
@@ -231,11 +230,11 @@ describe('Configuración', () => {
     assert.equal(res.body.smtp_pass, '********');
 
     await request(app).put('/api/settings').send({ smtp_pass: '********' }).expect(200);
-    const stored = h.db.prepare("SELECT value FROM settings WHERE key='smtp_pass'").get().value;
+    const stored = (await h.get("SELECT value FROM settings WHERE key='smtp_pass'")).value;
     assert.equal(stored, 'clave-falsa');
 
     // dejar la base sin credenciales para el resto de pruebas
-    h.setSetting('smtp_user', '');
-    h.setSetting('smtp_pass', '');
+    await h.setSetting('smtp_user', '');
+    await h.setSetting('smtp_pass', '');
   });
 });

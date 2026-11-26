@@ -544,12 +544,17 @@
         </div>
 
         <div class="card card-pad">
-          <div class="section-title" style="margin-bottom:4px">Correo (Gmail SMTP)</div>
+          ${
+            s.mail_provider === 'brevo'
+              ? `<div class="section-title" style="margin-bottom:4px">Envío de correos</div>
+                 <p class="muted" style="font-size:13px;margin-bottom:6px">Los correos salen por <b>Brevo</b>, configurado en el servidor. Las respuestas de los clientes llegan al correo del negocio.</p>`
+              : `<div class="section-title" style="margin-bottom:4px">Correo (Gmail SMTP)</div>
           <p class="muted" style="font-size:13px;margin-bottom:16px">Usa una <b>contraseña de aplicación</b> de Google, no tu contraseña normal. <a href="https://myaccount.google.com/apppasswords" target="_blank" style="color:var(--accent)">Generar aquí ↗</a></p>
           <div class="grid" style="grid-template-columns:1fr 1fr;gap:14px">
             <div class="field"><label>Cuenta Gmail</label><input class="input" id="s-smtp_user" value="${UI.escape(s.smtp_user || '')}" placeholder="cuenta@gmail.com" /></div>
             <div class="field"><label>Contraseña de aplicación</label><input class="input" id="s-smtp_pass" type="password" value="${s.smtp_pass ? '********' : ''}" placeholder="16 caracteres" /></div>
-          </div>
+          </div>`
+          }
           <div style="display:flex;gap:18px;margin-top:16px;flex-wrap:wrap">
             <label style="display:flex;align-items:center;gap:9px;font-size:14px;color:var(--text-soft);cursor:pointer">
               <span class="switch"><input type="checkbox" id="s-notify_on_create" ${s.notify_on_create === '1' ? 'checked' : ''}/><span class="track"></span></span>
@@ -875,8 +880,11 @@
       advisor_name: $('#s-advisor_name').value.trim(),
       advisor_phone: $('#s-advisor_phone').value.trim(),
       advisor_email: $('#s-advisor_email').value.trim(),
-      smtp_user: $('#s-smtp_user').value.trim(),
-      smtp_pass: $('#s-smtp_pass').value,
+      // Con Brevo no hay campos SMTP en pantalla: no se envían
+      ...($('#s-smtp_user') && {
+        smtp_user: $('#s-smtp_user').value.trim(),
+        smtp_pass: $('#s-smtp_pass').value,
+      }),
       notify_on_create: $('#s-notify_on_create').checked ? '1' : '0',
       reminders_enabled: $('#s-reminders_enabled').checked ? '1' : '0',
     };

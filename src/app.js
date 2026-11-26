@@ -6,7 +6,7 @@
 const express = require('express');
 const path = require('path');
 
-require('./db'); // inicializa la base de datos al cargar
+const db = require('./db'); // prepara la base al cargar (db.ready)
 
 const auth = require('./auth');
 
@@ -21,8 +21,13 @@ app.use(express.json({ limit: '10mb' }));
 // Los archivos estáticos no tienen datos: los datos solo salen por /api (protegida)
 app.use(express.static(PUBLIC_DIR));
 
+// La API espera a que la base esté lista (esquema y migraciones)
+app.use('/api', (req, res, next) => db.ready.then(() => next(), next));
+
 // Autenticación (solo si AUTH_PASSWORD está definida)
 app.use('/api/auth', auth.router(express));
+// Cron externo: protegido con su propia clave (CRON_SECRET), no con la sesión
+app.use('/api/cron', require('./routes/cron'));
 app.use('/api', auth.requireAuth);
 
 // API

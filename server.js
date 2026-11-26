@@ -29,17 +29,28 @@ function openBrowser(url) {
   exec(cmd, () => {});
 }
 
-app.listen(PORT, () => {
+const db = require('./src/db');
+
+db.ready
+  .then(() => {
+    app.listen(PORT, onListen);
+  })
+  .catch(() => process.exit(1));
+
+function onListen() {
   const url = `http://localhost:${PORT}`;
   console.log('\n  ─────────────────────────────────────────────');
   console.log('   Visitas CRM  ·  agenda de visitas comerciales');
   console.log('  ─────────────────────────────────────────────');
   console.log(`   ▶ Abre:  ${url}`);
   console.log('   ▶ Cierra esta ventana para detener el servidor.\n');
+  console.log(
+    `  ✓ Base de datos: ${db.kind === 'postgres' ? 'PostgreSQL (DATABASE_URL)' : 'SQLite local'}.`
+  );
   if (process.env.AUTH_PASSWORD) console.log('  ✓ Inicio de sesión activo (AUTH_PASSWORD).');
   if (process.env.AGENT_ENABLED === '1') {
     console.log(`  ✓ Asistente de IA activo (${process.env.AGENT_MODEL || 'modelo por defecto'}).`);
   }
   scheduler.start();
   if (process.env.NO_OPEN !== '1') openBrowser(url);
-});
+}

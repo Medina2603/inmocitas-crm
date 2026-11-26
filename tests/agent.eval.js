@@ -23,15 +23,15 @@ const plus = (n) => {
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 };
 
-function seed() {
-  h.clearAppointments();
+async function seed() {
+  await h.clearAppointments();
   const v = (business_name, client_name, date, time, extra = {}) =>
     h.insertAppointment({ business_name, client_name, date, time, ...extra });
-  v('Panadería La Espiga', 'María Gómez', d.today, '10:30', { status: 'confirmada' });
-  v('Ferretería El Tornillo', 'Carlos Ramírez', d.tomorrow, '15:00');
-  v('Droguería Salud Total', 'Andrés Torres', plus(2), '11:00');
-  v('Boutique Aurora', 'Diana Castaño', plus(4), '16:30', { contacted: 1 });
-  v('Restaurante Sazón Criollo', 'Laura Jiménez', plus(5), '09:00');
+  await v('Panadería La Espiga', 'María Gómez', d.today, '10:30', { status: 'confirmada' });
+  await v('Ferretería El Tornillo', 'Carlos Ramírez', d.tomorrow, '15:00');
+  await v('Droguería Salud Total', 'Andrés Torres', plus(2), '11:00');
+  await v('Boutique Aurora', 'Diana Castaño', plus(4), '16:30', { contacted: 1 });
+  await v('Restaurante Sazón Criollo', 'Laura Jiménez', plus(5), '09:00');
 }
 
 const first = (r, name) => r.toolCalls.find((c) => c.name === name);
@@ -151,7 +151,7 @@ const CASES = [
   let ms = 0;
   let tokens = 0;
   for (const [phrase, check] of CASES) {
-    seed();
+    await seed();
     agent._pending.clear();
     // Un caso puede ser una frase o una conversación [usuario, asistente, usuario…]
     const turns = Array.isArray(phrase) ? phrase : [phrase];
@@ -168,6 +168,6 @@ const CASES = [
   }
   console.log(`Aciertos: ${ok}/${CASES.length} (${Math.round((ok / CASES.length) * 100)} %)`);
   console.log(`Latencia media: ${Math.round(ms / CASES.length)} ms · tokens totales: ${tokens}`);
-  h.cleanup();
+  await h.cleanup();
   process.exit(ok === CASES.length ? 0 : 1);
 })();

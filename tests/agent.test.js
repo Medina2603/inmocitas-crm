@@ -28,28 +28,29 @@ function scriptedLlm(steps) {
 }
 const toolCall = (name, args) => ({ toolCalls: [{ id: 'c1', name, args }] });
 const ask = (content, model) => agent.chat({ messages: [{ role: 'user', content }], llm: model });
-const count = () => h.db.prepare('SELECT COUNT(*) AS n FROM appointments').get().n;
+const count = async () =>
+  (await h.get('SELECT CAST(COUNT(*) AS INTEGER) AS n FROM appointments')).n;
 
 before(() => h.setSetting('notify_on_create', '0'));
 after(() => h.cleanup());
-beforeEach(() => {
-  h.clearAppointments();
+beforeEach(async () => {
+  await h.clearAppointments();
   agent._pending.clear();
 });
-afterEach(() => {
+afterEach(async () => {
   delete process.env.AGENT_ENABLED;
   mock.restoreAll();
 });
 
 describe('fechas para el modelo', () => {
-  test('tabla de días desde un miércoles', () => {
+  test('tabla de días desde un miércoles', async () => {
     const d = dateContext(new Date(2026, 10, 25, 9, 30)); // miércoles 25 nov 2026
     assert.equal(d.today, '2026-11-25');
     assert.equal(d.tomorrow, '2026-11-26');
     assert.match(d.nextWeekdays, /"el lunes": 2026-11-30/);
     assert.match(d.nextWeekdays, /"el miércoles": 2026-11-25/);
   });
-  test('formato legible en 12 horas', () => {
+  test('formato legible en 12 horas', async () => {
     assert.equal(human('2026-11-30', '15:00'), 'lunes 30 de noviembre, 3:00 p. m.');
     assert.equal(human('2026-11-30', '00:15'), 'lunes 30 de noviembre, 12:15 a. m.');
   });
@@ -57,7 +58,7 @@ describe('fechas para el modelo', () => {
 
 describe('turno del agente', () => {
   test('herramienta de lectura y respuesta final', async () => {
-    h.insertAppointment({ business_name: 'Panadería La Espiga', date: '2030-01-15' });
+    await h.insertAppointment({ business_name: 'Panadería La Espiga', date: '2030-01-15' });
     const model = scriptedLlm([
       toolCall('buscar_visitas', { desde: '2030-01-15', hasta: '2030-01-15' }),
       { content: 'Tienes 1 visita: Panadería La Espiga.' },
@@ -70,7 +71,7 @@ describe('turno del agente', () => {
     assert.equal(toolMsg.role, 'tool');
     assert.match(toolMsg.content, /Panadería La Espiga/);
     // quedó registrado en agent_logs
-    const log = h.db.prepare('SELECT * FROM agent_logs ORDER BY id DESC').get();
+    const log = await h.get('SELECT * FROM agent_logs ORDER BY id DESC');
     assert.equal(log.user_message, '¿Qué tengo el 15?');
     assert.equal(JSON.parse(log.tool_calls)[0].name, 'buscar_visitas');
     assert.equal(log.prompt_tokens, 20);
@@ -87,7 +88,7 @@ describe('turno del agente', () => {
         }),
       ])
     );
-    assert.equal(count(), 0);
+    assert.equal(await count(), 0);
     assert.ok(r.pending.id);
     assert.match(
       r.reply,
@@ -146,36 +147,36 @@ describe('turno del agente', () => {
   test('si el modelo falla, responde con el error y lo registra', async () => {
     const r = await ask('hola', scriptedLlm([new llm.LlmError('sin conexión')]));
     assert.match(r.reply, /sin conexión/);
-    const log = h.db.prepare('SELECT error FROM agent_logs ORDER BY id DESC').get();
+    const log = await h.get('SELECT error FROM agent_logs ORDER BY id DESC');
     assert.equal(log.error, 'sin conexión');
   });
 
-  test('clean quita el razonamiento de modelos pensantes', () => {
+  test('clean quita el razonamiento de modelos pensantes', async () => {
     assert.equal(agent.clean('<think>pienso</think>\n\nHola'), 'Hola');
     assert.equal(agent.clean('razono sin abrir</think>Listo'), 'Listo');
   });
 });
 
 describe('resolver a qué visita se refiere', () => {
-  test('por nombre, sin tildes ni mayúsculas', () => {
-    const a = h.insertAppointment({
+  test('por nombre, sin tildes ni mayúsculas', async () => {
+    const a = await h.insertAppointment({
       business_name: 'Droguería Salud Total',
       client_name: 'Andrés',
     });
-    h.insertAppointment({ business_name: 'Panadería', client_name: 'Laura' });
-    assert.equal(tools.resolveVisit('la drogueria').id, a.id);
-    assert.equal(tools.resolveVisit('andres').id, a.id);
-    assert.equal(tools.resolveVisit(String(a.id)).id, a.id);
+    await h.insertAppointment({ business_name: 'Panadería', client_name: 'Laura' });
+    assert.equal((await tools.resolveVisit('la drogueria')).id, a.id);
+    assert.equal((await tools.resolveVisit('andres')).id, a.id);
+    assert.equal((await tools.resolveVisit(String(a.id))).id, a.id);
   });
-  test('ambigua → pide aclarar con los candidatos', () => {
-    h.insertAppointment({ business_name: 'Ferretería Norte' });
-    h.insertAppointment({ business_name: 'Ferretería Sur' });
-    assert.throws(() => tools.resolveVisit('ferretería'), /Hay 2 visitas.*Norte.*Sur/);
-    assert.ok(tools.resolveVisit('ferretería sur'));
+  test('ambigua → pide aclarar con los candidatos', async () => {
+    await h.insertAppointment({ business_name: 'Ferretería Norte' });
+    await h.insertAppointment({ business_name: 'Ferretería Sur' });
+    await assert.rejects(() => tools.resolveVisit('ferretería'), /Hay 2 visitas.*Norte.*Sur/);
+    assert.ok(await tools.resolveVisit('ferretería sur'));
   });
-  test('ignora visitas completadas o canceladas', () => {
-    h.insertAppointment({ business_name: 'Boutique', status: 'cancelada' });
-    assert.throws(() => tools.resolveVisit('boutique'), /No encontré/);
+  test('ignora visitas completadas o canceladas', async () => {
+    await h.insertAppointment({ business_name: 'Boutique', status: 'cancelada' });
+    await assert.rejects(() => tools.resolveVisit('boutique'), /No encontré/);
   });
 });
 
@@ -206,26 +207,26 @@ describe('API /api/agent', () => {
       .post('/api/agent/chat')
       .send({ messages: [{ role: 'user', content: 'Agenda Tienda Nueva el 10 de marzo a las 9' }] })
       .expect(200);
-    assert.equal(count(), 0);
+    assert.equal(await count(), 0);
 
     const ok = await request(app)
       .post(`/api/agent/actions/${r.body.pending.id}/confirm`)
       .expect(200);
     assert.equal(ok.body.appointment.business_name, 'Tienda Nueva');
     assert.equal(ok.body.appointment.time, '09:00');
-    assert.equal(count(), 1);
+    assert.equal(await count(), 1);
     assert.equal(notify.mock.callCount(), 1);
     await request(app).post(`/api/agent/actions/${r.body.pending.id}/confirm`).expect(404);
   });
 
   test('reprogramar confirmado reinicia los avisos; cancelar no cambia nada', async () => {
     process.env.AGENT_ENABLED = '1';
-    const a = h.insertAppointment({
+    const a = await h.insertAppointment({
       business_name: 'Droguería',
       date: '2030-01-15',
       time: '11:00',
     });
-    h.db.prepare('UPDATE appointments SET reminder_24=1, call_alert=1 WHERE id=?').run(a.id);
+    await h.run('UPDATE appointments SET reminder_24=1, call_alert=1 WHERE id=?', [a.id]);
     const step = toolCall('reprogramar_visita', {
       visita: 'droguería',
       fecha: '2030-01-20',
@@ -238,7 +239,7 @@ describe('API /api/agent', () => {
       .send({ messages: [{ role: 'user', content: 'pásala al 20 a las 10' }] });
     await request(app).post(`/api/agent/actions/${r.body.pending.id}/cancel`).expect(200);
     assert.equal(
-      h.db.prepare('SELECT date FROM appointments WHERE id=?').get(a.id).date,
+      (await h.get('SELECT date FROM appointments WHERE id=?', [a.id])).date,
       '2030-01-15'
     );
 
@@ -246,7 +247,7 @@ describe('API /api/agent', () => {
       .post('/api/agent/chat')
       .send({ messages: [{ role: 'user', content: 'pásala al 20 a las 10' }] });
     await request(app).post(`/api/agent/actions/${r.body.pending.id}/confirm`).expect(200);
-    const row = h.db.prepare('SELECT * FROM appointments WHERE id=?').get(a.id);
+    const row = await h.get('SELECT * FROM appointments WHERE id=?', [a.id]);
     assert.deepEqual(
       [row.date, row.time, row.reminder_24, row.call_alert],
       ['2030-01-20', '10:00', 0, 0]
@@ -291,7 +292,7 @@ describe('guardrail de fecha inventada', () => {
 
 describe('guardrail de filtro arrastrado', () => {
   test('buscar_visitas ignora un texto que el usuario no dijo en este mensaje', async () => {
-    h.insertAppointment({ business_name: 'Restaurante Sazón', date: '2030-01-16' });
+    await h.insertAppointment({ business_name: 'Restaurante Sazón', date: '2030-01-16' });
     const model = scriptedLlm([
       toolCall('buscar_visitas', {
         texto: 'Ferretería El Martillo',
@@ -314,7 +315,7 @@ describe('guardrail de filtro arrastrado', () => {
     assert.equal(r.reply, 'Mañana tienes Restaurante Sazón.');
   });
   test('si el usuario sí lo dijo, el filtro se aplica', async () => {
-    h.insertAppointment({ business_name: 'Restaurante Sazón', date: '2030-01-16' });
+    await h.insertAppointment({ business_name: 'Restaurante Sazón', date: '2030-01-16' });
     const model = scriptedLlm([
       toolCall('buscar_visitas', { texto: 'ferretería' }),
       { content: 'No.' },

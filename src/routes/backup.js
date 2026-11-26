@@ -4,19 +4,24 @@
  *   · POST /api/backup/import  → restaura desde un JSON (reemplaza o agrega).
  */
 const express = require('express');
-const db = require('../db');
+const appointments = require('../services/appointments');
 const { validateAppointment } = require('../validation');
 
 const router = express.Router();
 
 /* Exportar: devuelve un archivo JSON descargable */
-router.get('/export', (req, res) => {
-  const appointments = db.prepare('SELECT * FROM appointments ORDER BY id ASC').all();
+router.get('/export', async (req, res, next) => {
+  let rows;
+  try {
+    rows = await appointments.list();
+  } catch (e) {
+    return next(e);
+  }
   const payload = {
     app: 'inmocitas-crm',
     version: 1,
     exported_at: new Date().toISOString(),
-    appointments,
+    appointments: rows,
   };
   const stamp = new Date().toISOString().slice(0, 10);
   res.setHeader('Content-Type', 'application/json');
@@ -25,7 +30,7 @@ router.get('/export', (req, res) => {
 });
 
 /* Importar: body = { appointments:[...], mode:'replace'|'append' } */
-router.post('/import', (req, res) => {
+router.post('/import', async (req, res, next) => {
   const b = req.body || {};
   const list = Array.isArray(b.appointments) ? b.appointments : null;
   if (!list) {
@@ -54,32 +59,12 @@ router.post('/import', (req, res) => {
     });
   }
 
-  const insert = db.prepare(`
-    INSERT INTO appointments
-      (client_name, business_name, phone, email, address, date, time, notes, status, contacted)
-    VALUES (?,?,?,?,?,?,?,?,?,?)
-  `);
-
-  const tx = db.transaction(() => {
-    if (mode === 'replace') db.prepare('DELETE FROM appointments').run();
-    for (const a of valid) {
-      insert.run(
-        a.client_name,
-        a.business_name || '',
-        a.phone || '',
-        a.email || '',
-        a.address || '',
-        a.date,
-        a.time,
-        a.notes || '',
-        a.status || 'pendiente',
-        a.contacted || 0
-      );
-    }
-    return valid.length;
-  });
-
-  const imported = tx();
+  let imported;
+  try {
+    imported = await appointments.importMany(valid, { replace: mode === 'replace' });
+  } catch (e) {
+    return next(e);
+  }
   res.json({
     ok: true,
     imported,

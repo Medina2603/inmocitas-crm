@@ -107,9 +107,9 @@ const opt = (v) => (v === undefined || v === null || v === '' ? undefined : v);
 
 class ToolError extends Error {}
 
-function existing(id) {
+async function existing(id) {
   try {
-    return appointments.get(Number(id));
+    return await appointments.get(Number(id));
   } catch (e) {
     if (e instanceof appointments.NotFoundError) {
       throw new ToolError(`No existe una visita con id ${id}. Búscala primero con buscar_visitas.`);
@@ -165,7 +165,7 @@ function mentions(userText, q) {
 
 const ACTIVE = (a) => a.status === 'pendiente' || a.status === 'confirmada';
 
-function resolveVisit(ref) {
+async function resolveVisit(ref) {
   if (typeof ref === 'number' || /^\s*\d+\s*$/.test(String(ref ?? ''))) return existing(ref);
   const words = norm(ref)
     .split(/[^a-z0-9ñ]+/)
@@ -175,7 +175,7 @@ function resolveVisit(ref) {
 
   let best = [];
   let bestScore = 0;
-  for (const a of appointments.list().filter(ACTIVE)) {
+  for (const a of (await appointments.list()).filter(ACTIVE)) {
     const hay = norm([a.business_name, a.client_name, a.phone, a.address].join(' '));
     const score = words.filter((w) => hay.includes(w)).length;
     if (score > bestScore) [best, bestScore] = [[a], score];
@@ -206,7 +206,7 @@ function checked(data, options) {
 
 /* ------------------------------- Lectura -------------------------------- */
 const READ = {
-  buscar_visitas(args, { userText } = {}) {
+  async buscar_visitas(args, { userText } = {}) {
     // Guardrail: el modelo a veces arrastra un nombre de mensajes anteriores
     // como filtro. El texto solo se usa si el usuario lo dijo en ESTE mensaje.
     let q = opt(args.texto) ?? '';
@@ -216,7 +216,7 @@ const READ = {
       q = '';
     }
     try {
-      const rows = appointments.list({
+      const rows = await appointments.list({
         from: opt(args.desde) ?? null,
         to: opt(args.hasta) ?? null,
         status: opt(args.estado) ?? null,
@@ -232,8 +232,8 @@ const READ = {
       throw e;
     }
   },
-  buscar_cliente(args) {
-    const rows = appointments.findClients(String(args.texto ?? ''));
+  async buscar_cliente(args) {
+    const rows = await appointments.findClients(String(args.texto ?? ''));
     return {
       total: rows.length,
       clientes: rows.slice(0, 10).map((c) => ({
@@ -249,7 +249,7 @@ const READ = {
 /* ------------------------------ Escritura ------------------------------- */
 // Cada una valida y devuelve { summary, run } sin tocar la base.
 const WRITE = {
-  crear_visita(args) {
+  async crear_visita(args) {
     const data = checked({
       business_name: opt(args.negocio),
       client_name: opt(args.contacto),
@@ -266,8 +266,8 @@ const WRITE = {
       creates: true,
     };
   },
-  reprogramar_visita(args) {
-    const a = resolveVisit(args.visita ?? args.id);
+  async reprogramar_visita(args) {
+    const a = await resolveVisit(args.visita ?? args.id);
     const data = checked({ date: opt(args.fecha), time: opt(args.hora) }, { partial: true });
     if (!data.date && !data.time) throw new ToolError('Indica la nueva fecha o la nueva hora.');
     const date = data.date ?? a.date;
@@ -277,22 +277,22 @@ const WRITE = {
       run: () => appointments.update(a.id, { date, time }),
     };
   },
-  marcar_contactado(args) {
-    const a = resolveVisit(args.visita ?? args.id);
+  async marcar_contactado(args) {
+    const a = await resolveVisit(args.visita ?? args.id);
     return {
       summary: `Marcar como contactado a ${who(a)} (visita del ${human(a.date, a.time)})`,
       run: () => appointments.setContacted(a.id, true),
     };
   },
-  completar_visita(args) {
-    const a = resolveVisit(args.visita ?? args.id);
+  async completar_visita(args) {
+    const a = await resolveVisit(args.visita ?? args.id);
     return {
       summary: `Marcar como realizada la visita a ${who(a)} del ${human(a.date, a.time)}`,
       run: () => appointments.complete(a.id),
     };
   },
-  cancelar_visita(args) {
-    const a = resolveVisit(args.visita ?? args.id);
+  async cancelar_visita(args) {
+    const a = await resolveVisit(args.visita ?? args.id);
     return {
       summary: `Cancelar la visita a ${who(a)} del ${human(a.date, a.time)}`,
       run: () => appointments.update(a.id, { status: 'cancelada' }),

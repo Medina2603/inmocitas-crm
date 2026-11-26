@@ -1,19 +1,25 @@
 /**
  * scheduler.js
  * ---------------------------------------------------------------------------
- * Revisa cada minuto las citas próximas y dispara los recordatorios por correo:
- *   · 24 horas antes
- *   · 2 horas antes
- *   · 30 minutos antes
- * Además crea una alerta "llamar al cliente" cuando la cita está cerca y el
- * cliente todavía no fue marcado como contactado.
+ * Revisa cada minuto las visitas próximas y envía por correo:
+ *   · recordatorios 24 h, 2 h y 30 min antes;
+ *   · alerta "llamar al cliente" (26 h antes) si aún no fue contactado.
+ * Cada aviso se marca con una bandera en la fila para no repetirse.
  *
- * Cada recordatorio se marca con una bandera en la fila para no repetirse.
+ * Para no consultar la base cada minuto (en Neon eso la mantendría despierta y
+ * agotaría las horas de cómputo gratis), las visitas de los próximos días se
+ * guardan en memoria. La copia se recarga cuando:
+ *   · cambia una visita o un ajuste (eventos de los servicios),
+ *   · cambia el día, o pasan 6 horas.
+ * La base solo se toca al recargar y al marcar un aviso enviado.
+ * Supone una sola instancia del servidor (uso actual).
  * ---------------------------------------------------------------------------
  */
 const cron = require('node-cron');
 const db = require('./db');
 const mailer = require('./mailer');
+const appointments = require('./services/appointments');
+const settingsService = require('./services/settings');
 
 // Minutos antes de la cita para disparar cada recordatorio
 const WINDOWS = [
@@ -21,55 +27,92 @@ const WINDOWS = [
   { col: 'reminder_2', label: '2 horas', minutes: 2 * 60 },
   { col: 'reminder_30', label: '30 minutos', minutes: 30 },
 ];
-const CALL_ALERT_MINUTES = 26 * 60; // avisar de "llamar" un poco antes del recordatorio de 24h
+const CALL_ALERT_MINUTES = 26 * 60; // un poco antes del recordatorio de 24 h
+const WINDOW_SPAN = 6; // minutos de margen de cada ventana
+const RELOAD_MS = 6 * 60 * 60 * 1000;
 
-function minutesUntil(dateStr, timeStr) {
-  const target = new Date(`${dateStr}T${timeStr}:00`);
-  return (target.getTime() - Date.now()) / 60000;
+let cache = null; // { day, loadedAt, rows, settings }
+const invalidate = () => {
+  cache = null;
+};
+appointments.events.on('changed', invalidate);
+settingsService.events.on('changed', invalidate);
+
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+function minutesUntil(a, now) {
+  return (new Date(`${a.date}T${a.time}:00`).getTime() - now.getTime()) / 60000;
 }
 
-async function tick() {
-  const settings = mailer.getSettings();
-  if (settings.reminders_enabled !== '1') return;
-  if (!settings.smtp_user || !settings.smtp_pass) return; // sin SMTP no hay envíos
+async function load(now) {
+  const rows = await db.all(
+    `SELECT * FROM appointments
+     WHERE status IN ('pendiente','confirmada') AND date >= ? AND date <= ?`,
+    [ymd(addDays(now, -1)), ymd(addDays(now, 3))]
+  );
+  cache = {
+    day: ymd(now),
+    loadedAt: now.getTime(),
+    rows,
+    settings: await settingsService.getAll(),
+  };
+}
 
-  const rows = db
-    .prepare(
-      `SELECT * FROM appointments
-       WHERE status IN ('pendiente','confirmada')
-       AND date >= date('now','localtime','-1 day')`
-    )
-    .all();
+const stats = { lastTick: null, sent: 0, reloads: 0 };
+
+async function tick(now = new Date()) {
+  stats.lastTick = now.toISOString();
+  if (!cache || cache.day !== ymd(now) || now.getTime() - cache.loadedAt > RELOAD_MS) {
+    await load(now);
+    stats.reloads++;
+  }
+  const { rows, settings } = cache;
+  if (settings.reminders_enabled !== '1') return;
+  if (!mailer.isConfigured(settings)) return; // sin correo no hay envíos
 
   for (const a of rows) {
-    const mins = minutesUntil(a.date, a.time);
+    const mins = minutesUntil(a, now);
     if (mins < -5) continue; // ya pasó
 
-    // Recordatorios por ventana
     for (const w of WINDOWS) {
-      const due = mins <= w.minutes && mins > w.minutes - 6; // ventana de ~6 min
-      if (due && a[w.col] === 0) {
+      const due = mins <= w.minutes && mins > w.minutes - WINDOW_SPAN;
+      if (due && !a[w.col]) {
+        a[w.col] = 1; // primero en memoria: un tick simultáneo no lo repite
         await mailer.sendReminder(a, w.label);
-        db.prepare(`UPDATE appointments SET ${w.col} = 1 WHERE id = ?`).run(a.id);
-        console.log(`  ✉ Recordatorio ${w.label} enviado a ${a.client_name}`);
+        await appointments.markSent(a.id, w.col);
+        stats.sent++;
+        console.log(`  ✉ Recordatorio ${w.label}: ${a.business_name || a.client_name}`);
       }
     }
 
-    // Alerta "llamar al cliente" si no fue contactado
-    if (a.contacted === 0 && a.call_alert === 0 && mins <= CALL_ALERT_MINUTES && mins > 0) {
+    if (!a.contacted && !a.call_alert && mins <= CALL_ALERT_MINUTES && mins > 0) {
+      a.call_alert = 1;
       await mailer.sendCallAlert(a);
-      db.prepare('UPDATE appointments SET call_alert = 1 WHERE id = ?').run(a.id);
-      console.log(`  ☎ Alerta de llamada enviada para ${a.client_name}`);
+      await appointments.markSent(a.id, 'call_alert');
+      stats.sent++;
+      console.log(`  ☎ Alerta de llamada: ${a.business_name || a.client_name}`);
     }
   }
 }
 
+let running = null;
+/** Evita dos revisiones a la vez (cron interno + llamada externa a /api/cron/tick). */
+function safeTick() {
+  if (!running) {
+    running = tick()
+      .catch((e) => console.warn('  ⚠ Error en recordatorios:', e.message))
+      .finally(() => {
+        running = null;
+      });
+  }
+  return running;
+}
+
 function start() {
-  // Cada minuto
-  cron.schedule('* * * * *', () => {
-    tick().catch((e) => console.warn('  ⚠ Error en recordatorios:', e.message));
-  });
+  cron.schedule('* * * * *', safeTick);
   console.log('  ✓ Programador de recordatorios activo (cada minuto).');
 }
 
-module.exports = { start, tick };
+module.exports = { start, tick, safeTick, invalidate, stats };

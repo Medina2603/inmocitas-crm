@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const Database = require('better-sqlite3');
 
-test('agrega business_name a una base antigua y conserva las citas', () => {
+test('agrega business_name a una base antigua y conserva las citas', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inmocitas-migra-'));
   try {
     const old = new Database(path.join(dir, 'inmocitas.db'));
@@ -26,10 +26,12 @@ test('agrega business_name a una base antigua y conserva las citas', () => {
     old.close();
 
     process.env.INMOCITAS_DATA_DIR = dir;
+    delete process.env.DATABASE_URL; // prueba específica de SQLite
     const db = require('../src/db');
-    const rows = db.prepare('SELECT client_name, business_name FROM appointments').all();
+    await db.ready;
+    const rows = await db.all('SELECT client_name, business_name FROM appointments');
     assert.deepEqual(rows, [{ client_name: 'Cliente antiguo', business_name: '' }]);
-    db.close();
+    await db.close();
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

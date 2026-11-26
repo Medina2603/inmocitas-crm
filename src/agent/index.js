@@ -50,7 +50,7 @@ function takePending(id) {
 /** Ejecuta una acción confirmada por el usuario. */
 async function confirmAction(id) {
   const p = takePending(id);
-  const appointment = p.run();
+  const appointment = await p.run();
   const notifications = p.creates ? await mailer.notifyCreated(appointment) : null;
   return {
     ok: true,
@@ -147,7 +147,7 @@ async function chat({ messages, llm, config = agentConfig(), now = new Date() })
 
       history.push({ role: 'assistant', content: res.content || '', toolCalls });
       for (const call of toolCalls) {
-        const result = runTool(call, {
+        const result = await runTool(call, {
           hasPending: !!pendingAction,
           userText: lastUserText(messages),
         });
@@ -172,7 +172,10 @@ async function chat({ messages, llm, config = agentConfig(), now = new Date() })
   }
 
   const durationMs = Date.now() - started;
-  logTurn({ config, messages, reply, calls, pendingAction, usage, durationMs, error });
+  // El registro no debe impedir responder si la base falla
+  await logTurn({ config, messages, reply, calls, pendingAction, usage, durationMs, error }).catch(
+    (e) => console.warn('  ⚠ No se pudo registrar el turno del asistente:', e.message)
+  );
   return {
     reply,
     pending: pendingAction,
@@ -193,13 +196,13 @@ const TIME_CUE =
   /\d|hoy|mañana|manana|pasado|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|mediod[ií]a|medianoche|tarde|noche|semana|mes|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre/i;
 const NEEDS_TIME_CUE = new Set(['crear_visita', 'reprogramar_visita']);
 
-function runTool(call, { hasPending, userText = '' }) {
+async function runTool(call, { hasPending, userText = '' }) {
   const { name, args = {} } = call;
   try {
     if (args.__invalid_json !== undefined)
       throw new tools.ToolError('Argumentos inválidos (JSON mal formado).');
     if (tools.isRead(name)) {
-      const output = tools.READ[name](args, { userText });
+      const output = await tools.READ[name](args, { userText });
       return { output, log: { name, args, ok: true } };
     }
     if (tools.isWrite(name)) {
@@ -213,7 +216,7 @@ function runTool(call, { hasPending, userText = '' }) {
           'El usuario no dijo fecha ni hora. No las inventes: pregúntale qué día y a qué hora.'
         );
       }
-      const prepared = tools.WRITE[name](args);
+      const prepared = await tools.WRITE[name](args);
       const id = savePending(name, prepared);
       return {
         output: { estado: 'pendiente_de_confirmacion', resumen: prepared.summary },
@@ -228,24 +231,35 @@ function runTool(call, { hasPending, userText = '' }) {
   }
 }
 
-function logTurn({ config, messages, reply, calls, pendingAction, usage, durationMs, error }) {
+async function logTurn({
+  config,
+  messages,
+  reply,
+  calls,
+  pendingAction,
+  usage,
+  durationMs,
+  error,
+}) {
   const last = [...messages].reverse().find((m) => m.role === 'user');
-  db.prepare(
+  await db.run(
     `INSERT INTO agent_logs
-      (provider, model, user_message, reply, tool_calls, pending_action,
+      (created_at, provider, model, user_message, reply, tool_calls, pending_action,
        prompt_tokens, completion_tokens, duration_ms, error)
-     VALUES (?,?,?,?,?,?,?,?,?,?)`
-  ).run(
-    config.provider,
-    config.model,
-    last ? String(last.content).slice(0, MAX_MESSAGE_CHARS) : '',
-    reply,
-    JSON.stringify(calls),
-    pendingAction ? pendingAction.summary : '',
-    usage.prompt,
-    usage.completion,
-    durationMs,
-    error
+     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    [
+      db.nowLocal(),
+      config.provider,
+      config.model,
+      last ? String(last.content).slice(0, MAX_MESSAGE_CHARS) : '',
+      reply,
+      JSON.stringify(calls),
+      pendingAction ? pendingAction.summary : '',
+      usage.prompt,
+      usage.completion,
+      durationMs,
+      error,
+    ]
   );
 }
 

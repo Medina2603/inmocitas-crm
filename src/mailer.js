@@ -8,7 +8,7 @@
  * ---------------------------------------------------------------------------
  */
 const nodemailer = require('nodemailer');
-const db = require('./db');
+const settingsService = require('./services/settings');
 
 const APP_NAME = 'Visitas CRM';
 
@@ -22,9 +22,23 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-function getSettings() {
-  const rows = db.prepare('SELECT key, value FROM settings').all();
-  return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+const getSettings = () => settingsService.getAll();
+
+/**
+ * Proveedor de correo:
+ *  · smtp  (por defecto): Gmail con contraseña de aplicación (ajustes en la app).
+ *  · brevo (MAIL_PROVIDER=brevo): API HTTPS de Brevo con BREVO_API_KEY. Sirve en
+ *    hostings que bloquean SMTP (p. ej. Render gratis). Remitente: MAIL_FROM o
+ *    el correo del negocio (debe estar verificado en Brevo).
+ */
+const provider = () => (process.env.MAIL_PROVIDER === 'brevo' ? 'brevo' : 'smtp');
+
+/** ¿Hay con qué enviar? */
+function isConfigured(settings) {
+  if (provider() === 'brevo') {
+    return !!(process.env.BREVO_API_KEY && (process.env.MAIL_FROM || settings.advisor_email));
+  }
+  return !!(settings.smtp_user && settings.smtp_pass);
 }
 
 /** Crea un transporter de Gmail con las credenciales guardadas. */
@@ -38,6 +52,34 @@ function buildTransport(settings) {
     service: 'gmail',
     auth: { user: settings.smtp_user, pass: settings.smtp_pass },
   });
+}
+
+async function sendViaBrevo({ settings, to, subject, html, text, attachments }) {
+  const from = process.env.MAIL_FROM || settings.advisor_email;
+  if (!process.env.BREVO_API_KEY || !from) {
+    throw new Error('Correo no configurado: faltan BREVO_API_KEY y el remitente (MAIL_FROM).');
+  }
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      sender: { name: APP_NAME, email: from },
+      to: [{ email: to }],
+      ...(settings.advisor_email && { replyTo: { email: settings.advisor_email } }),
+      subject,
+      htmlContent: html,
+      textContent: text,
+      ...(attachments?.length && {
+        attachment: attachments.map((a) => ({
+          name: a.filename,
+          content: Buffer.from(a.content).toString('base64'),
+        })),
+      }),
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok)
+    throw new Error(`Brevo respondió ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }
 
 /**
@@ -64,8 +106,12 @@ function htmlToText(html) {
 }
 
 async function sendMail({ to, subject, html, icalEvent, attachments }) {
-  const s = getSettings();
   try {
+    const s = await getSettings();
+    if (provider() === 'brevo') {
+      await sendViaBrevo({ settings: s, to, subject, html, text: htmlToText(html), attachments });
+      return { ok: true, message: 'Correo enviado.' };
+    }
     const transporter = buildTransport(s);
     const mailOptions = {
       from: `"${APP_NAME}" <${s.smtp_user}>`,
@@ -252,8 +298,8 @@ function appointmentTable(a) {
 }
 
 /* ------------------------- CORREOS ESPECÍFICOS --------------------------- */
-function notifyNewAppointment(a) {
-  const s = getSettings();
+async function notifyNewAppointment(a) {
+  const s = await getSettings();
   const to = s.advisor_email || s.smtp_user;
   if (!to) return Promise.resolve({ ok: false, message: 'Sin correo del negocio configurado.' });
   const ics = buildICS(a, s);
@@ -281,7 +327,7 @@ function notifyNewAppointment(a) {
  * Si la cita no tiene correo de cliente, no envía y devuelve { ok:false, skipped:true }.
  * Nunca lanza: sendMail ya tolera fallos de SMTP internamente.
  */
-function sendClientConfirmation(appointment, settings) {
+async function sendClientConfirmation(appointment, settings) {
   if (!appointment.email) {
     return Promise.resolve({
       ok: false,
@@ -289,7 +335,7 @@ function sendClientConfirmation(appointment, settings) {
       message: 'El cliente no tiene correo registrado.',
     });
   }
-  const s = settings || getSettings();
+  const s = settings || (await getSettings());
   const advisorName = s.advisor_name || 'Asesor comercial';
   const advisorPhone = s.advisor_phone || '';
   const fechaLarga = formatFechaLarga(appointment.date);
@@ -327,8 +373,8 @@ function sendClientConfirmation(appointment, settings) {
   });
 }
 
-function sendReminder(a, label) {
-  const s = getSettings();
+async function sendReminder(a, label) {
+  const s = await getSettings();
   const to = s.advisor_email || s.smtp_user;
   if (!to) return Promise.resolve({ ok: false });
   return sendMail({
@@ -341,8 +387,8 @@ function sendReminder(a, label) {
   });
 }
 
-function sendCallAlert(a) {
-  const s = getSettings();
+async function sendCallAlert(a) {
+  const s = await getSettings();
   const to = s.advisor_email || s.smtp_user;
   if (!to) return Promise.resolve({ ok: false });
   return sendMail({
@@ -362,17 +408,17 @@ function sendCallAlert(a) {
  * negocio y confirmación al cliente, según la configuración. Nunca lanza.
  */
 async function notifyCreated(appointment) {
-  const settings = getSettings();
+  const settings = await getSettings();
   if (settings.notify_on_create !== '1') {
     return {
       mail: { ok: false, message: 'Notificación desactivada.' },
       clientMail: { ok: false, skipped: true, message: 'Notificación desactivada.' },
     };
   }
-  if (!settings.smtp_user || !settings.smtp_pass) {
+  if (!isConfigured(settings)) {
     return {
-      mail: { ok: false, message: 'SMTP no configurado.' },
-      clientMail: { ok: false, message: 'SMTP no configurado.' },
+      mail: { ok: false, message: 'Correo no configurado.' },
+      clientMail: { ok: false, message: 'Correo no configurado.' },
     };
   }
   const [mail, clientMail] = await Promise.all([
@@ -383,13 +429,15 @@ async function notifyCreated(appointment) {
 }
 
 async function verify() {
-  const s = getSettings();
+  const s = await getSettings();
   const transporter = buildTransport(s);
   await transporter.verify();
   return true;
 }
 
 module.exports = {
+  provider,
+  isConfigured,
   sendMail,
   notifyNewAppointment,
   notifyCreated,
