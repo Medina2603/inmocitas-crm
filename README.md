@@ -6,6 +6,8 @@ negocio y la persona de contacto, envía **recordatorios por correo** y avisa cu
 **llamar al cliente** antes de ir. Incluye un **asistente de IA con tool calling**
 para agendar y actualizar visitas escribiendo en lenguaje natural.
 
+> **English summary:** Visit-scheduling CRM for a field sales rep. Node.js + Express REST API, SQLite (better-sqlite3), vanilla JS + Tailwind frontend. Day/week/month calendar, client list, automated email reminders (Nodemailer + node-cron: 24 h, 2 h and 30 min before each visit), a "call the client" alert, JSON backup/restore, dark mode, login, and an optional AI assistant with tool calling (Ollama / OpenAI-compatible) that schedules and updates visits from natural language, always asking for confirmation. 77 automated tests plus an AI eval suite.
+
 ![stack](https://img.shields.io/badge/Node.js-Express-1c2b4a) ![db](https://img.shields.io/badge/SQLite-better--sqlite3-16a34a) ![ia](https://img.shields.io/badge/IA-Ollama%20%7C%20OpenAI--compatible-7c3aed) ![tests](https://img.shields.io/badge/tests-77%20%2B%20eval%2019%2F19-2f6df6)
 
 ![Dashboard](docs/capturas/dashboard.jpg)
